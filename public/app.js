@@ -3,7 +3,7 @@
   const HUBS = ["BKK", "SIN", "DXB", "LHR", "FRA", "IST", "ATL", "LAX", "SYD", "HND"];
   const AIRLINE_PICKS = ["TG", "SQ", "EK", "QF", "LH", "FR", "WN", "AK"];
   const AIRCRAFT_PICKS = ["Airbus A380", "Boeing 747", "Boeing 787 Dreamliner", "Airbus A350", "Airbus A220", "COMAC C919"];
-  const VER = 11;
+  const VER = 12;
   const R = 6371;
   const COPIES = [-360, 0, 360];
   const KEY = (s, d) => s * 10000 + d;
@@ -16,6 +16,9 @@
   // touch screens get bigger map dots and a wider tap area around them
   const COARSE = window.matchMedia("(pointer: coarse)").matches;
   const panelScrolls = () => getComputedStyle($("panel")).overflowY === "auto";
+  // English / Polish text (i18n.js)
+  const { t: T, count: plural, fold } = window.I18N;
+  const LOC = I18N.locale;
 
   // ---------- settings (per browser) ----------
   const store = {
@@ -26,14 +29,13 @@
   const guess12h = /^en-(US|CA|AU|NZ|PH|IN)$/i.test(navigator.language || "");
   let UNITS = store.get("units", guessMiles ? "mi" : "km");
   let CLOCK = store.get("clock", guess12h ? "12" : "24");
-  const fmtDist = (km) => UNITS === "mi" ? `${Math.round(km * 0.621371).toLocaleString()} mi` : `${Math.round(km).toLocaleString()} km`;
+  const fmtDist = (km) => UNITS === "mi" ? `${I18N.n(Math.round(km * 0.621371))} mi` : `${I18N.n(Math.round(km))} km`;
   const fmtTime = (m) => {
     const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, "0");
     if (CLOCK === "12") return `${h % 12 || 12}:${mm} ${h < 12 ? "am" : "pm"}`;
     return `${String(h).padStart(2, "0")}:${mm}`;
   };
-  const fmtDur = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`);
-  const plural = (n, one, many = one + "s") => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  const fmtDur = I18N.dur;
 
   // screen-reader announcements
   let liveTimer = null;
@@ -129,6 +131,9 @@
 
   fetch(`data/network.json?v=${VER}`).then((r) => r.json()).then((data) => {
     A = data.airports; AL = data.airlines; ROUTES = data.routes; META = data.meta || {};
+    // show Polish city and country names in Polish; a[6]/a[7] keep the English ones so search finds both
+    A.forEach((a) => { a[6] = a[2]; a[7] = a[3]; a[2] = I18N.city(a[2]); a[3] = I18N.country(a[3]); });
+    AL.forEach((a) => { if (a[2]) a[2] = I18N.country(a[2]); });
     A.forEach((a, i) => byCode.set(a[0], i));
     alPairs = AL.map(() => []);
     ROUTES.forEach((list, s) => list.forEach(([d, min, ...als]) => {
@@ -141,7 +146,7 @@
     $("loading").remove();
     depth = (history.state && history.state.d) || 0;
     render(location.hash.slice(1), false);
-  }).catch(() => { $("loading").textContent = "Sorry, the route data couldn't load. Please refresh the page."; });
+  }).catch(() => { $("loading").textContent = T("loadFail"); });
 
   function drawBase() {
     // busiest airports drawn last, so they sit on top where dots overlap at world zoom
@@ -162,9 +167,9 @@
 
   function showMeta() {
     const days = META.observedDays || [];
-    const fmt = (s) => { try { return new Date(s + "T00:00:00Z").toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" }); } catch (e) { return s; } };
-    $("data-date").textContent = `Routes updated ${META.built ? fmt(META.built) : "weekly"}.` +
-      (days.length ? ` Flights tracked ${fmt(days[0])} – ${fmt(days[days.length - 1])}.` : "");
+    const fmt = (s) => { try { return new Date(s + "T00:00:00Z").toLocaleDateString(LOC, { day: "numeric", month: "short", timeZone: "UTC" }); } catch (e) { return s; } };
+    $("data-date").textContent = T("metaRoutes", META.built ? fmt(META.built) : null) +
+      (days.length ? T("metaFlights", fmt(days[0]), fmt(days[days.length - 1])) : "");
   }
 
   // ---------- aircraft families ----------
@@ -298,7 +303,7 @@
     view = null;
     routeLayer.clearLayers(); routeLines = new Map();
     dimBase(0.65);
-    document.title = "Where to fly direct: every nonstop flight on a map";
+    document.title = T("titleHome");
     showSection("intro", focus);
     if (focus) $("q").focus();
     REDUCED ? map.setView([25, 20], 2) : map.flyTo([25, 20], 2, { duration: 0.8 });
@@ -311,7 +316,6 @@
       const b = document.createElement("button");
       b.type = "button";
       b.innerHTML = `${esc(a[2])} <small>${c}</small>`;
-      b.setAttribute("aria-label", `${a[2]} (${c})`);
       b.onclick = () => go(c);
       hubs.appendChild(b);
     });
@@ -358,7 +362,7 @@
     const dests = ROUTES[i].map(([d, min, ...als]) => ({ i: d, a: A[d], km: Math.round(distKm(o, A[d])), min, als }));
     view = { mode: "airport", i, o, dests, family };
     lastRowCode = null;
-    document.title = `Nonstop flights from ${o[2]} (${o[0]}) · Where to fly direct`;
+    document.title = T("titleAirport", o[2], o[0]);
     $("o-code").textContent = o[0];
     $("o-title").textContent = `${o[2]} (${o[0]})`;
     $("o-sub").textContent = `${o[1]} · ${o[3]}`;
@@ -366,7 +370,7 @@
     const counts = new Map();
     dests.forEach((d) => d.als.forEach((al) => counts.set(al, (counts.get(al) || 0) + 1)));
     const sel = $("al-filter");
-    sel.innerHTML = `<option value="">All airlines (${counts.size})</option>` +
+    sel.innerHTML = `<option value="">${esc(T("allAirlines", counts.size))}</option>` +
       [...counts].sort((x, y) => y[1] - x[1])
         .map(([al, n]) => `<option value="${al}">${esc(AL[al][0])} · ${plural(n, "destination")}</option>`).join("");
     sel.value = airline != null && counts.has(airline) ? String(airline) : "";
@@ -379,7 +383,7 @@
     $("dest-q").value = "";
 
     const acSel = $("ac-filter");
-    acSel.innerHTML = `<option value="">Loading…</option>`;
+    acSel.innerHTML = `<option value="">${T("loading")}</option>`;
     acSel.disabled = true;
     $("filters").open = !isMobile() || airline != null || family != null;
 
@@ -387,13 +391,13 @@
     renderAirport(fly);
     loadAircraft().then((ac) => {
       if (!view || view.mode !== "airport" || view.i !== i) return;
-      if (!ac) { acSel.innerHTML = `<option value="">Not available</option>`; return; }
+      if (!ac) { acSel.innerHTML = `<option value="">${T("notAvailable")}</option>`; return; }
       const m = ac.byOrigin.get(i) || new Map();
       const fams = [...m].map(([f, list]) => [f, new Set(list.map((x) => x[0])).size]).sort((x, y) => y[1] - x[1]);
-      acSel.innerHTML = `<option value="">All aircraft</option>` +
+      acSel.innerHTML = `<option value="">${T("allAircraft")}</option>` +
         fams.map(([f, n]) => `<option value="${f}">${esc(ac.names[f])} · ${plural(n, "destination")}</option>`).join("");
       acSel.disabled = !fams.length;
-      if (!fams.length) acSel.innerHTML = `<option value="">No aircraft data for this airport</option>`;
+      if (!fams.length) acSel.innerHTML = `<option value="">${T("noAircraftData")}</option>`;
       if (view.family != null && m.has(view.family)) acSel.value = String(view.family);
       else if (view.family != null) { view.family = null; renderAirport(false); }
     });
@@ -412,10 +416,10 @@
     const { o, dests, i } = view;
     const maxKm = +$("dist").value, intl = $("intl").checked;
     const alF = curAirline(), fam = view.family;
-    const q = $("dest-q").value.trim().toLowerCase();
+    const q = fold($("dest-q").value.trim());
     const atMax = maxKm >= +$("dist").max;
-    $("dist-out").textContent = atMax ? "no limit" : fmtDist(maxKm);
-    $("dist").setAttribute("aria-valuetext", atMax ? "No limit" : fmtDist(maxKm));
+    $("dist-out").textContent = atMax ? T("noLimit") : fmtDist(maxKm);
+    $("dist").setAttribute("aria-valuetext", atMax ? T("noLimitCap") : fmtDist(maxKm));
 
     let famDest = null;
     if (fam != null && AC) {
@@ -424,26 +428,26 @@
     }
     const shown = dests.filter((d) =>
       d.km <= maxKm && (!intl || d.a[3] !== o[3]) && (alF == null || d.als.includes(alF)) && (!famDest || famDest.has(d.i)) &&
-      (!q || d.a[0].toLowerCase() === q || d.a[2].toLowerCase().includes(q) || d.a[3].toLowerCase().includes(q) || d.a[1].toLowerCase().includes(q)));
+      (!q || d.a[0].toLowerCase() === q || [d.a[2], d.a[3], d.a[1], d.a[6], d.a[7]].some((x) => x && fold(x).includes(q))));
     const sort = $("sort").value;
-    shown.sort(sort === "name" ? (x, y) => x.a[2].localeCompare(y.a[2])
+    shown.sort(sort === "name" ? (x, y) => x.a[2].localeCompare(y.a[2], LOC)
       : sort === "far" ? (x, y) => y.km - x.km
         : sort === "airlines" ? (x, y) => y.als.length - x.als.length || x.km - y.km
           : (x, y) => x.km - y.km);
 
     const countries = new Set(shown.map((d) => d.a[3])).size;
-    $("s-dest").textContent = shown.length.toLocaleString();
+    $("s-dest").textContent = I18N.n(shown.length);
     $("s-countries").textContent = countries;
     $("s-far").textContent = shown.length ? fmtDist(Math.max(...shown.map((d) => d.km))) : "–";
 
     // filter status
     const nf = activeFilters();
     $("f-count").hidden = !nf;
-    $("f-count").textContent = `${nf} on`;
+    $("f-count").textContent = T("filtersOn", nf);
     $("reset").hidden = !nf && !q;
     const net = $("al-network");
-    if (alF != null) { net.hidden = false; net.textContent = `See all ${AL[alF][0]} routes`; }
-    else if (fam != null && AC) { net.hidden = false; net.textContent = `See everywhere the ${AC.names[fam]} flies`; }
+    if (alF != null) { net.hidden = false; net.textContent = T("seeAirline", AL[alF][0]); }
+    else if (fam != null && AC) { net.hidden = false; net.textContent = T("seeAircraft", AC.names[fam]); }
     else net.hidden = true;
 
     // map
@@ -468,19 +472,19 @@
     if (fly) fitTo(bounds);
 
     // list
-    const parts = [`<b>${plural(shown.length, "destination")}</b> in ${plural(countries, "country", "countries")}`];
-    if (alF != null) parts.push(`on ${esc(AL[alF][0])}`);
-    if (fam != null && AC) parts.push(`on the ${esc(AC.names[fam])}`);
+    const parts = [T("summaryMain", shown.length, countries)];
+    if (alF != null) parts.push(T("summaryAirline", esc(AL[alF][0])));
+    if (fam != null && AC) parts.push(T("summaryAircraft", esc(AC.names[fam])));
     $("summary").innerHTML = parts.join(" ");
     updateCaption();
-    announce(`${shown.length} destinations from ${o[2]}${nf || q ? " match your filters" : ""}.`);
+    announce(T("announceDest", shown.length, o[2], !!(nf || q)));
 
     const list = $("list");
     list.innerHTML = "";
     if (!shown.length) {
       list.innerHTML = dests.length
-        ? `<li class="empty">No nonstop flights match. Try clearing the filters.</li>`
-        : `<li class="empty">No departures are listed from this airport. Flights arrive here, but the route data doesn't include any leaving.</li>`;
+        ? `<li class="empty">${T("emptyFiltered")}</li>`
+        : `<li class="empty">${T("emptyNoDepartures")}</li>`;
       return;
     }
     const frag = document.createDocumentFragment();
@@ -494,9 +498,9 @@
       b.dataset.key = k;
       const nAl = d.als.length;
       b.innerHTML = `<span class="d" aria-hidden="true">${d.a[0]}</span>
-        <span class="city"><span>${esc(d.a[2])}</span><small>${esc(d.a[3])} · ${plural(nAl, "airline")}</small></span>
-        <span class="num">${fmtDist(d.km)}<small>${d.min ? fmtDur(d.min) : "~" + fmtDur(estDur(d.km))}</small></span>`;
-      b.setAttribute("aria-label", `${d.a[2]}, ${d.a[3]}. ${fmtDist(d.km)}, about ${fmtDur(d.min || estDur(d.km))}. ${plural(nAl, "airline")}.`);
+        <span class="city"><span>${esc(d.a[2])}</span> <small>${esc(d.a[3])} · ${plural(nAl, "airline")}</small></span>
+        <span class="num">${fmtDist(d.km)} <small>${d.min ? fmtDur(d.min) : "~" + fmtDur(estDur(d.km))}</small></span>`;
+      b.setAttribute("aria-label", T("rowAria", d.a[2], d.a[3], fmtDist(d.km), fmtDur(d.min || estDur(d.km)), nAl, !d.min));  // same order as shown
       b.onclick = () => { lastRowCode = d.a[0]; go(`route/${o[0]}/${d.a[0]}`); };
       b.onmouseenter = b.onfocus = () => hover(k);
       b.onmouseleave = b.onblur = () => hover(null);
@@ -535,19 +539,19 @@
     const a = AL[al];
     showNetwork({
       kind: "airline", id: al, badge: a[1] || "✈", badgeClass: "al", title: a[0],
-      sub: a[2] ? `Airline · ${a[2]}` : "Airline",
+      sub: T("airlineSub", a[2]),
       pairs: alPairs[al], focusAl: al,
       openHash: (i) => `${A[i][0]}/${alKey(al)}`,
-      tip: `Choose an airport to see where ${a[0]} flies nonstop from there.`,
+      tip: T("airlineTip", a[0]),
     }, focus);
   }
   function selectAircraft(f, focus = true) {
     showNetwork({
       kind: "aircraft", id: f, badge: shortName(AC.names[f]), badgeClass: "ac", title: AC.names[f],
-      sub: `Aircraft · routes it flew in the last ${(META.observedDays || []).length || 7} days`,
+      sub: T("aircraftSub", (META.observedDays || []).length || 7),
       pairs: AC.pairs[f].map(([s, d]) => [s, d]), focusAl: null,
       openHash: (i) => `${A[i][0]}/ac:${famSlug(f)}`,
-      tip: `Choose an airport to see where you can fly from there on the ${AC.names[f]}.`,
+      tip: T("aircraftTip", AC.names[f]),
     }, focus);
   }
 
@@ -563,19 +567,20 @@
     const airports = [...perAirport].sort((x, y) => y[1] - x[1]);
     view = { mode: "network", ...cfg };
     lastRowCode = null;
-    document.title = `${cfg.title} route map · Where to fly direct`;
+    document.title = T("titleNetwork", cfg.title);
 
     const badge = $("a-code");
     badge.textContent = cfg.badge;
     badge.className = "code " + cfg.badgeClass;
     $("a-title").textContent = cfg.title;
     $("a-sub").textContent = cfg.sub;
-    $("a-routes").textContent = lines.size.toLocaleString();
-    $("a-airports").textContent = served.size.toLocaleString();
+    $("a-routes").textContent = I18N.n(lines.size);
+    $("a-airports").textContent = I18N.n(served.size);
+    view.nRoutes = lines.size; view.nAirports = served.size;
     $("a-countries").textContent = new Set([...served].map((i) => A[i][3])).size;
     $("a-tip").textContent = cfg.tip;
     showSection("network", focus);
-    announce(`${cfg.title}: ${lines.size} routes between ${served.size} airports.`);
+    announce(T("announceNetwork", cfg.title, lines.size, served.size));
 
     routeLayer.clearLayers(); routeLines = new Map(); hoverKey = null;
     dimBase(0.2);
@@ -611,9 +616,9 @@
       b.className = "row";
       b.dataset.code = A[i][0];
       b.innerHTML = `<span class="d" aria-hidden="true">${A[i][0]}</span>
-        <span class="city"><span>${esc(A[i][2])}</span><small>${esc(A[i][3])}</small></span>
-        <span class="num">${n}<small>${n === 1 ? "route" : "routes"}</small></span>`;
-      b.setAttribute("aria-label", `${A[i][2]} (${A[i][0]}), ${A[i][3]}: ${plural(n, "route")}`);
+        <span class="city"><span>${esc(A[i][2])}</span> <small>${esc(A[i][3])}</small></span>
+        <span class="num">${I18N.n(n)} <small>${T("routeWord", n)}</small></span>`;
+      b.setAttribute("aria-label", `${A[i][2]}, ${A[i][3]}: ${plural(n, "route")} (${A[i][0]})`);  // spoken in the same order as shown
       b.onclick = () => { lastRowCode = A[i][0]; go(cfg.openHash(i)); };
       li.appendChild(b);
       frag.appendChild(li);
@@ -674,7 +679,7 @@
     L.circleMarker(pts[0], { renderer: canvas, radius: 7, color: "#0b1015", weight: 2, fillColor: "#ffc164", fillOpacity: 1, interactive: false }).addTo(focusLayer);
     L.circleMarker(pts[pts.length - 1], { renderer: canvas, radius: 7, color: "#0b1015", weight: 2, fillColor: "#6fd8ff", fillOpacity: 1, interactive: false }).addTo(focusLayer);
     fitTo([pts[0], pts[pts.length - 1], pts[Math.floor(pts.length / 2)]], 7);
-    document.title = `${o[2]} to ${t[2]} nonstop · Where to fly direct`;
+    document.title = T("titleRoute", o[2], t[2]);
     fillRoute();
     showSection("route", focus);
     if (isMobile() && focus) setView("list");
@@ -693,29 +698,29 @@
     const goSchedule = (a) => `/go/schedule/${o[0]}-${t[0]}/${encodeURIComponent(a[1] || "XX")}?al=${encodeURIComponent(a[0])}`;
     const focusAl = view && view.mode === "network" && view.kind === "airline" ? view.id : (view && view.mode === "airport" ? curAirline() : null);
     const fromAirport = view && view.mode === "airport" && view.i === s;
-    const backTo = fromAirport ? `All flights from ${o[2]}` : view && view.mode === "network" ? `Back to ${view.title}` : "";
+    const backTo = fromAirport ? T("backAll", o[2]) : view && view.mode === "network" ? T("backTo", view.title) : "";
     // short "Back" label when the long one doesn't fit (see fitNav); the full text stays in the button's name
-    $("r-back").innerHTML = backTo ? `<span aria-hidden="true">←</span> <span class="long">${esc(backTo)}</span><span class="short">Back</span>` : `<span aria-hidden="true">←</span> Back`;
-    if (backTo) $("r-back").setAttribute("aria-label", backTo.startsWith("Back") ? backTo : `Back: ${backTo}`); else $("r-back").removeAttribute("aria-label");
+    $("r-back").innerHTML = backTo ? `<span aria-hidden="true">←</span> <span class="long">${esc(backTo)}</span><span class="short">${T("back")}</span>` : `<span aria-hidden="true">←</span> ${T("back")}`;
+    if (backTo) $("r-back").setAttribute("aria-label", fromAirport ? T("backAria", backTo) : backTo); else $("r-back").removeAttribute("aria-label");
 
     $("r-body").innerHTML = `
       <div class="r-head">
         <span class="codes" aria-hidden="true">${o[0]} → ${t[0]}</span>
-        <h2 id="r-title" tabindex="-1">${esc(o[2])} to ${esc(t[2])}</h2>
+        <h2 id="r-title" tabindex="-1">${T("routeH2", esc(o[2]), esc(t[2]))}</h2>
         <p class="o-sub">${esc(o[1])} → ${esc(t[1])}, ${esc(t[3])}</p>
       </div>
       <dl class="facts">
-        <div><dt>Distance</dt><dd>${fmtDist(km)}</dd></div>
-        <div><dt>Flight time</dt><dd>${info.min ? fmtDur(info.min) : "about " + fmtDur(estDur(km))}</dd></div>
-        <div><dt>Flights back</dt><dd>${back ? "Yes, nonstop" : "Not nonstop"}</dd></div>
+        <div><dt>${T("fDistance")}</dt><dd>${fmtDist(km)}</dd></div>
+        <div><dt>${T("fTime")}</dt><dd>${info.min ? fmtDur(info.min) : T("about", fmtDur(estDur(km)))}</dd></div>
+        <div><dt>${T("fBack")}</dt><dd>${back ? T("yesNonstop") : T("notNonstop")}</dd></div>
       </dl>
       <div class="r-actions">
-        <a class="btn primary" href="${goPrices}" target="_blank" rel="noopener nofollow">Check prices &amp; times<span class="sr"> on Google Flights (opens in a new tab)</span> ↗</a>
-        <button type="button" class="btn secondary" id="explore">Flights from ${esc(t[2])} →</button>
+        <a class="btn primary" href="${goPrices}" target="_blank" rel="noopener nofollow">${T("checkPrices")}<span class="sr">${T("onGoogle")}</span> ↗</a>
+        <button type="button" class="btn secondary" id="explore">${T("flightsFrom", esc(t[2]))}</button>
       </div>
-      <h3>Airlines on this route (${info.als.length})</h3>
-      <p class="r-note">Times are when the plane actually took off (local time), from planes tracked in the last ${days || 7} days. The timetable departure is usually 20–40 minutes earlier, or more if the flight often runs late.</p>
-      <div id="r-airlines"><p class="r-note" role="status">Loading flights…</p></div>`;
+      <h3>${T("airlinesOnRoute", info.als.length)}</h3>
+      <p class="r-note">${T("routeNote", days || 7)}</p>
+      <div id="r-airlines"><p class="r-note" role="status">${T("loadingFlights")}</p></div>`;
     $("explore").onclick = () => go(t[0]);
     updateCaption();
 
@@ -724,32 +729,32 @@
       const box = $("r-airlines");
       const rows = (res && res.det[t[0]] ? res.det[t[0]] : info.als.map((al) => [al, 0, []])).slice();
       const types = res ? res.types : [];
-      rows.sort((x, y) => (y[0] === focusAl) - (x[0] === focusAl) || (x[1] === 1 ? 0 : 1) - (y[1] === 1 ? 0 : 1) || AL[x[0]][0].localeCompare(AL[y[0]][0]));
-      const often = (n) => (n >= days && days >= 7 ? "Daily" : `${n} of ${days} days`);
+      rows.sort((x, y) => (y[0] === focusAl) - (x[0] === focusAl) || (x[1] === 1 ? 0 : 1) - (y[1] === 1 ? 0 : 1) || AL[x[0]][0].localeCompare(AL[y[0]][0], LOC));
+      const often = (n) => (n >= days && days >= 7 ? T("daily") : T("ofDays", n, days));
       box.innerHTML = rows.map(([al, src, data]) => {
         const a = AL[al];
         let body;
         if (src === 1) {
           body = `<table class="fl">
-            <caption class="sr">${esc(a[0])} flights from ${esc(o[2])} to ${esc(t[2])} seen in the last ${days} days</caption>
-            <thead><tr><th scope="col">Flight</th><th scope="col">Takes off</th><th scope="col">Aircraft</th><th scope="col">How often</th></tr></thead>
+            <caption class="sr">${T("tableCaption", esc(a[0]), esc(o[2]), esc(t[2]), days)}</caption>
+            <thead><tr><th scope="col">${T("thFlight")}</th><th scope="col">${T("thTakesOff")}</th><th scope="col">${T("thAircraft")}</th><th scope="col">${T("thHowOften")}</th></tr></thead>
             <tbody>${data.map(([label, min, n, tys]) => `<tr>
-              <th scope="row" class="fn">${label.endsWith("*") ? `${esc(label.slice(0, -1))}<small>call sign</small>` : esc(label)}</th>
+              <th scope="row" class="fn">${label.endsWith("*") ? `${esc(label.slice(0, -1))}<small>${T("callSign")}</small>` : esc(label)}</th>
               <td class="tm">${min >= 0 ? fmtTime(min) : "–"}</td>
               <td>${tys.map((x) => esc(types[x])).join(", ") || "–"}</td>
               <td class="often">${often(n)}</td></tr>`).join("")}</tbody></table>
-            ${data.some(([label]) => label.endsWith("*")) ? `<p class="fl-note">A call sign is the name pilots use on the radio; the flight number on your ticket is different.</p>` : ""}`;
+            ${data.some(([label]) => label.endsWith("*")) ? `<p class="fl-note">${T("callSignNote")}</p>` : ""}`;
         } else if (src === 2) {
-          body = `<p><span class="tag">2014 records</span> Not tracked this week. Aircraft used to be: ${data.map((x) => esc(types[x])).join(", ")}.</p>`;
+          body = `<p><span class="tag">${T("tag2014")}</span> ${T("old2014", data.map((x) => esc(types[x])).join(", "))}</p>`;
         } else {
-          body = `<p>No flights tracked this week. It may be seasonal, or flown where there are few receivers.</p>`;
+          body = `<p>${T("noneTracked")}</p>`;
         }
         return `<section class="al-card${al === focusAl ? " focus" : ""}" aria-label="${esc(a[0])}">
           <h4>${a[1] ? `<span class="al-code" aria-hidden="true">${esc(a[1])}</span>` : ""}${esc(a[0])}</h4>
           ${body}
-          <a class="sched" href="${goSchedule(a)}" target="_blank" rel="noopener nofollow">${esc(a[0])} schedule<span class="sr"> on Google Flights (opens in a new tab)</span> ↗</a>
+          <a class="sched" href="${goSchedule(a)}" target="_blank" rel="noopener nofollow">${T("schedule", esc(a[0]))}<span class="sr">${T("onGoogle")}</span> ↗</a>
         </section>`;
-      }).join("") || `<p class="r-note">No airline information for this route.</p>`;
+      }).join("") || `<p class="r-note">${T("noAirlineInfo")}</p>`;
     });
   }
 
@@ -810,14 +815,14 @@
     if (!cap) return;
     let title = "", sub = "";
     if (section === "detail") { title = $("o-title").textContent; sub = $("summary").textContent; }
-    else if (section === "network") { title = $("a-title").textContent; sub = `${$("a-routes").textContent} routes · ${$("a-airports").textContent} airports`; }
+    else if (section === "network") { title = $("a-title").textContent; sub = view && view.mode === "network" ? T("capNetwork", view.nRoutes, view.nAirports) : ""; }
     else if (section === "route") {
       const h = document.getElementById("r-title");
       title = h ? h.textContent : "";
       sub = [...document.querySelectorAll("#route .facts dd")].slice(0, 2).map((d) => d.textContent).join(" · ");
     }
     cap.hidden = !title;
-    cap.innerHTML = `<span class="cap-title">${esc(title)}<span class="cap-sub">${esc(sub)}</span></span><span class="cap-go">Show list ↑</span>`;
+    cap.innerHTML = `<span class="cap-title">${esc(title)}<span class="cap-sub">${esc(sub)}</span></span><span class="cap-go">${T("showList")}</span>`;
   }
   $("map-caption").addEventListener("click", () => setView("list"));
 
@@ -841,6 +846,10 @@
     r.checked = r.value === CLOCK;
     r.addEventListener("change", () => { CLOCK = r.value; store.set("clock", CLOCK); rerender(); });
   });
+  document.querySelectorAll('input[name="lang"]').forEach((r) => {
+    r.checked = r.value === I18N.lang;
+    r.addEventListener("change", () => { I18N.setLang(r.value); location.reload(); });
+  });
   function rerender() {
     if (view && view.mode === "airport") renderAirport(false);
     if (routeOpen) fillRoute();
@@ -854,21 +863,22 @@
   function closeSuggest() { sug.hidden = true; q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); }
   q.addEventListener("focus", loadAircraft);
   q.addEventListener("input", () => {
-    const s = q.value.trim().toLowerCase();
+    const s = fold(q.value.trim());
     if (s.length < 2) { closeSuggest(); return; }
     const scored = [];
     A.forEach((a, i) => {
-      const code = a[0].toLowerCase(), name = a[1].toLowerCase(), city = a[2].toLowerCase(), ctry = a[3].toLowerCase();
+      const code = a[0].toLowerCase(), name = fold(a[1]);
+      const cities = [fold(a[2]), fold(a[6] || a[2])], ctries = [fold(a[3]), fold(a[7] || a[3])];
       let sc = 0;
       if (code === s) sc = 100;
-      else if (city.startsWith(s)) sc = 60;
+      else if (cities.some((c) => c.startsWith(s))) sc = 60;
       else if (code.startsWith(s)) sc = 50;
-      else if (name.includes(s) || city.includes(s)) sc = 30;
-      else if (ctry.startsWith(s)) sc = 10;
+      else if (name.includes(s) || cities.some((c) => c.includes(s))) sc = 30;
+      else if (ctries.some((c) => c.startsWith(s))) sc = 10;
       if (sc) scored.push([sc + Math.min(ROUTES[i].length, 300) / 30, "ap", i]);
     });
     AL.forEach((a, i) => {
-      const name = a[0].toLowerCase(), code = (a[1] || "").toLowerCase();
+      const name = fold(a[0]), code = (a[1] || "").toLowerCase();
       let sc = 0;
       if (code && code === s) sc = 95;
       else if (name.startsWith(s)) sc = 70;
@@ -889,18 +899,18 @@
     results = scored.sort((x, y) => y[0] - x[0]).slice(0, 10);
     active = -1;
     drawSuggest();
-    announce(results.length ? `${results.length} results. Use the arrow keys to choose.` : "No results.");
+    announce(results.length ? T("searchResults", results.length) : T("noResults"));
   });
   function drawSuggest() {
     sug.innerHTML = results.map(([, kind, i], k) => {
       let label, sub, meta;
       if (kind === "ap") { const a = A[i]; label = `${esc(a[2])} (${a[0]})`; sub = `${esc(a[1])}, ${esc(a[3])}`; meta = plural(ROUTES[i].length, "route"); }
       else if (kind === "al") { const a = AL[i]; label = esc(a[0]); sub = a[2] ? esc(a[2]) : ""; meta = plural(alPairs[i].length, "route"); }
-      else { label = esc(AC.names[i]); sub = "Flown in the last week"; meta = plural(AC.routes[i], "route"); }
-      const kindName = { ap: "Airport", al: "Airline", ac: "Aircraft" }[kind];
+      else { label = esc(AC.names[i]); sub = T("flownLastWeek"); meta = plural(AC.routes[i], "route"); }
+      const kindName = { ap: T("kindAirport"), al: T("kindAirline"), ac: T("kindAircraft") }[kind];
       return `<li role="option" id="opt-${k}" data-k="${k}" aria-selected="${k === active}">
         <span class="kind ${kind}">${kindName}</span><span class="n">${label}${sub ? `<small>${sub}</small>` : ""}</span><span class="m">${meta}</span></li>`;
-    }).join("") || `<li class="none" role="option" aria-disabled="true">Nothing found. Try a city, airport code or airline.</li>`;
+    }).join("") || `<li class="none" role="option" aria-disabled="true">${T("nothingFound")}</li>`;
     sug.hidden = false;
     q.setAttribute("aria-expanded", "true");
     if (active >= 0) {

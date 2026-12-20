@@ -10,6 +10,21 @@
     if (m[1] === "schedule" && /^[\p{L}\p{N} .&'()-]{2,60}$/u.test(al)) q += " on " + al;
     target += "?q=" + encodeURIComponent(q);
   }
+  // Polish visitors (language chosen on the main site): Polish page text, Google Flights in Polish
+  var lang = null;
+  try { lang = localStorage.getItem("nonstop:lang"); } catch (e) { /* private mode */ }
+  if (!lang) lang = /^pl/i.test(navigator.language || "") ? "pl" : "en";
+  if (lang === "pl") {
+    target += (target.indexOf("?") < 0 ? "?" : "&") + "hl=pl";
+    document.documentElement.lang = "pl";
+    document.title = "Otwieranie Google Flights… · Where to fly direct";
+    document.querySelector("h1").textContent = "Otwieranie Google Flights…";
+    var msg = document.getElementById("msg"), link = document.getElementById("manual");
+    link.textContent = "przejdź do Google Flights";
+    msg.textContent = "Jeśli nic się nie dzieje, ";
+    msg.appendChild(link);
+    msg.appendChild(document.createTextNode("."));
+  }
   document.getElementById("manual").href = target;
   var gone = false;
   function go() { if (!gone) { gone = true; location.replace(target); } }

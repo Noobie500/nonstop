@@ -390,3 +390,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .settings { flex-shrink: 0; }
 /* stat and fact boxes wrap onto more rows instead of squashing (narrow screens, large text) */
 .stats, .facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); }
+
+/* narrow phones: Settings shows just the gear, so the site name has room (the word stays for screen readers) */
+@media (max-width: 420px) {
+  .settings summary .set-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
