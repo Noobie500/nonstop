@@ -227,7 +227,6 @@
   // English names from the data -> Polish (built from the browser's own country names plus fixes)
   var COUNTRIES_PL = __COUNTRIES__;
   var CITIES_PL = __CITIES__;
-  var regionNames = null;
   function country(name) {
     if (LANG !== "pl" || !name) return name;
     return COUNTRIES_PL[name] || name;

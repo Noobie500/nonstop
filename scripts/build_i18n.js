@@ -25,7 +25,7 @@ const ALIAS = {
   "Republic of Korea": "KR", "Lao Peoples Democratic Republic": "LA", "Macedonia": "MK", "Russian Federation": "RU",
   "Syrian Arab Republic": "SY", "Turkey": "TR",
 };
-const SHORT = { HK: "Hongkong", MO: "Makau", MM: "Mjanma" };   // everyday names instead of the long official ones
+const SHORT = { HK: "Hongkong", MO: "Makau", MM: "Mjanma", CI: "Wybrzeże Kości Słoniowej" };   // everyday names instead of the long official ones
 const EXTRA = { "Netherlands Antilles": "Antyle Holenderskie", "Canadian Territories": "Terytoria Kanady" };
 
 const names = new Set([...data.airports.map((a) => a[3]), ...data.airlines.map((a) => a[2]).filter(Boolean)]);
