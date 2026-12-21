@@ -18,7 +18,7 @@
   <link rel="preload" href="vendor/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="vendor/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body data-view="list" data-section="intro">
   <a class="skip" href="#q" data-i18n="skip">Skip to search</a>
@@ -54,9 +54,9 @@
       </details>
     </header>
     <div class="ticker" id="ticker" hidden>
-      <span class="tick-label" aria-hidden="true"><i></i><span data-i18n="tickLabel">DEPARTING</span></span>
+      <span class="tick-label" aria-hidden="true"><i></i><span data-i18n="tickLabel">DEPARTING</span> <span id="tick-code"></span></span>
       <div class="tick-viewport"><div class="tick-track" id="tick-track"></div></div>
-      <button type="button" class="tick-pause" id="tick-pause" aria-pressed="false" data-i18n-attr="aria-label:pauseMotion" aria-label="Pause moving departures and planes">❚❚</button>
+      <button type="button" class="tick-pause" id="tick-pause" aria-pressed="false" data-i18n-attr="aria-label:pauseMotion" aria-label="Pause moving departures">❚❚</button>
     </div>
     </div>
 
@@ -221,7 +221,7 @@
   <script src="va-init.js"></script>
   <script defer src="/_vercel/insights/script.js"></script>
   <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-  <script src="i18n.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="i18n.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

@@ -333,6 +333,9 @@ json.dump({
 for s, det in details.items():
     json.dump(det,
               open(os.path.join(out, "detail", f"{s}.json"), "w", encoding="utf-8"), separators=(",", ":"))
+# IATA -> time zone, so the site can show "departing now" in each airport's local time
+json.dump({a: (R.get(a) or {}).get("timezone") for a in used if (R.get(a) or {}).get("timezone")},
+          open(os.path.join(out, "tz.json"), "w", encoding="utf-8"), separators=(",", ":"))
 json.dump(type_names, open(os.path.join(out, "types.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 fams = sorted(fam_pairs, key=lambda f: -len(fam_pairs[f]))
 json.dump({

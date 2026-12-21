@@ -3,7 +3,7 @@
   const HUBS = ["BKK", "SIN", "DXB", "LHR", "FRA", "IST", "ATL", "LAX", "SYD", "HND"];
   const AIRLINE_PICKS = ["TG", "SQ", "EK", "QF", "LH", "FR", "WN", "AK"];
   const AIRCRAFT_PICKS = ["Airbus A380", "Boeing 747", "Boeing 787 Dreamliner", "Airbus A350", "Airbus A220", "COMAC C919"];
-  const VER = 13;
+  const VER = 14;
   const R = 6371;
   const COPIES = [-360, 0, 360];
   const KEY = (s, d) => s * 10000 + d;
@@ -309,7 +309,7 @@
     if (focus) $("q").focus();
     REDUCED ? map.setView([25, 20], 2) : map.flyTo([25, 20], 2, { duration: 0.8 });
     drawIntroTraffic();
-    refreshPlanes();
+    refreshMap();
   }
 
   function buildIntro() {
@@ -473,7 +473,7 @@
     L.circleMarker([o[4], o[5]], { renderer: canvas, radius: 7, color: "#2B2A28", weight: 2, fillColor: "#F4EFE4", fillOpacity: 1, interactive: false })
       .addTo(routeLayer);
     if (fly) fitTo(bounds);
-    refreshPlanes();
+    refreshMap();
 
     // list
     const parts = [T("summaryMain", shown.length, countries)];
@@ -609,7 +609,7 @@
         .addTo(routeLayer);
     });
     fitTo(pts);
-    refreshPlanes();
+    refreshMap();
 
     const list = $("a-list");
     list.innerHTML = "";
@@ -687,7 +687,7 @@
     document.title = T("titleRoute", o[2], t[2]);
     fillRoute();
     showSection("route", focus);
-    refreshPlanes();
+    refreshMap();
     if (isMobile() && focus) setView("list");
   }
 
@@ -775,7 +775,7 @@
     routeOpen = null;
     if (view && view.mode === "airport") lastRowCode = A[d][0];
     showSection(prev, false);
-    refreshPlanes();
+    refreshMap();
     if (focus !== false) refocusRow();
   }
 
@@ -861,7 +861,7 @@
     if (view && view.mode === "airport") renderAirport(false);
     if (routeOpen) fillRoute();
     renderBoard(false);
-    buildTicker();
+    if (tickCode) buildTicker(tickCode, true);
   }
   document.addEventListener("click", (e) => { const s = $("settings"); if (s.open && !s.contains(e.target)) s.open = false; });
   $("settings").addEventListener("keydown", (e) => { if (e.key === "Escape") { $("settings").open = false; $("settings").querySelector("summary").focus(); } });
@@ -949,21 +949,48 @@
   });
   q.addEventListener("blur", () => setTimeout(closeSuggest, 150));
   // =====================================================================
-  // Live layer: departures ticker, "Departing now" board, planes on the map.
-  // Everything comes from the real data: routes (network.json) and the typical
-  // takeoff times seen in tracking (data/detail/<hub>.json, local time at the airport).
+  // Live layer: departures ticker (follows the selected airport) and the
+  // "Departing now" board. Everything comes from the real data: typical takeoff
+  // times seen in tracking (data/detail/<airport>.json, local time at the airport)
+  // and each airport's time zone (data/tz.json).
   // =====================================================================
-  const HUB_TZ = {
-    BKK: "Asia/Bangkok", SIN: "Asia/Singapore", DXB: "Asia/Dubai", LHR: "Europe/London", FRA: "Europe/Berlin",
-    IST: "Europe/Istanbul", ATL: "America/New_York", LAX: "America/Los_Angeles", SYD: "Australia/Sydney", HND: "Asia/Tokyo",
-  };
+  const HUBS_BOARD = ["BKK", "SIN", "DXB", "LHR", "FRA", "IST", "ATL", "LAX", "SYD", "HND"];
   let motionOff = REDUCED || store.get("motion", "on") === "off";
-  const deps = new Map();     // hub code -> [{ hub, d, fn, min, al }]
-  let boardHub = "LHR", boardTimer = null, boardLocked = false, lastBoardKeys = new Set();
+  let TZ = null, tzLoad = null;
+  const deps = new Map();     // airport code -> [{ hub, d, fn, min, al }]
+  let boardHub = "LHR", boardLocked = false, lastBoardKeys = new Set();
+  let tickCode = null, tickBuilt = 0;
+
+  function loadTz() {
+    if (!tzLoad) tzLoad = fetch(`data/tz.json?v=${VER}`).then((r) => r.json()).then((t) => { TZ = t; return t; }).catch(() => { TZ = {}; return TZ; });
+    return tzLoad;
+  }
+  // the airport's departures, from its detail file (cached)
+  function loadDeps(code) {
+    if (deps.has(code)) return Promise.resolve(deps.get(code));
+    return Promise.all([loadDetail(code), loadTz()]).then(([res]) => {
+      const out = [];
+      if (res) Object.entries(res.det).forEach(([dest, rows]) => {
+        const d = byCode.get(dest);
+        if (d === undefined) return;
+        rows.forEach(([al, src, data]) => {
+          if (src !== 1) return;
+          data.forEach(([label, min, n]) => {
+            if (min < 0 || label.endsWith("*") || n < 2) return;
+            out.push({ hub: code, d, fn: label, min, al });
+          });
+        });
+      });
+      deps.set(code, out);
+      return out;
+    });
+  }
 
   function hubNow(code) {
+    const zone = TZ && TZ[code];
+    if (!zone) return null;
     try {
-      const parts = new Intl.DateTimeFormat("en-GB", { timeZone: HUB_TZ[code], hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+      const parts = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
       const g = (t) => +parts.find((p) => p.type === t).value;
       return g("hour") * 60 + g("minute");
     } catch (e) { return null; }
@@ -989,15 +1016,17 @@
     $("livecount").innerHTML = [[A.length, "airports"], [AL.length, "airlines"], [nRoutes, "routes"]]
       .map(([n, k]) => `<span><b>${I18N.n(n)}</b> ${esc(T(k)).toUpperCase()}</span>`).join("");
 
-    // map label
+    // map label (start screen only)
     const tag = document.createElement("div");
     tag.className = "map-tag"; tag.id = "map-tag"; tag.hidden = true;
     tag.setAttribute("aria-hidden", "true");
     map.getContainer().appendChild(tag);
+    refreshMap();
 
     // hub tabs on the board
+    const hubs = HUBS_BOARD.filter((c) => byCode.has(c));
     const tabs = $("hubtabs");
-    Object.keys(HUB_TZ).filter((c) => byCode.has(c)).forEach((c) => {
+    hubs.forEach((c) => {
       const b = document.createElement("button");
       b.type = "button"; b.textContent = c; b.dataset.hub = c;
       b.setAttribute("aria-label", `${A[byCode.get(c)][2]} (${c})`);
@@ -1007,7 +1036,7 @@
     $("depboard").addEventListener("focusin", () => { boardLocked = true; });
     $("dep-all").onclick = () => go(boardHub);
 
-    // pause / play for everything that moves (ticker, planes, board rotation)
+    // pause / play for everything that moves (ticker, board rotation)
     const pause = $("tick-pause");
     const syncPause = () => {
       $("ticker").classList.toggle("paused", motionOff);
@@ -1015,36 +1044,18 @@
       pause.setAttribute("aria-label", T(motionOff ? "playMotion" : "pauseMotion"));
       pause.textContent = motionOff ? "▶" : "❚❚";
     };
-    pause.onclick = () => { motionOff = !motionOff; store.set("motion", motionOff ? "off" : "on"); syncPause(); refreshPlanes(); };
+    pause.onclick = () => { motionOff = !motionOff; store.set("motion", motionOff ? "off" : "on"); syncPause(); };
     pause.hidden = REDUCED;
     syncPause();
 
-    // the local hour at the visitor's nearest-feeling hub: pick the hub where it's daytime and busiest
-    const hubs = Object.keys(HUB_TZ).filter((c) => byCode.has(c));
-    Promise.all(hubs.map((c) => loadDetail(c).then((res) => [c, res]))).then((list) => {
-      list.forEach(([c, res]) => {
-        if (!res) return;
-        const out = [];
-        Object.entries(res.det).forEach(([dest, rows]) => {
-          const d = byCode.get(dest);
-          if (d === undefined) return;
-          rows.forEach(([al, src, data]) => {
-            if (src !== 1) return;
-            data.forEach(([label, min, n]) => {
-              if (min < 0 || label.endsWith("*") || n < 2) return;
-              out.push({ hub: c, d, fn: label, min, al });
-            });
-          });
-        });
-        deps.set(c, out);
-      });
+    Promise.all(hubs.map(loadDeps)).then(() => {
+      // open the board on the hub with the most departures in the next 90 minutes
       const busiest = hubs.map((c) => [c, upcoming(c, 0, 90).length]).sort((x, y) => y[1] - x[1]);
       if (busiest.length) boardHub = busiest[0][0];
       setBoardHub(boardHub, false);
-      buildTicker();
       setInterval(() => { renderBoard(true); }, 30000);
-      setInterval(buildTicker, 10 * 60000);
-      boardTimer = setInterval(() => {
+      setInterval(() => { if (tickCode) buildTicker(tickCode, true); }, 10 * 60000);
+      setInterval(() => {
         if (boardLocked || motionOff || section !== "intro" || document.hidden) return;
         const i = hubs.indexOf(boardHub);
         setBoardHub(hubs[(i + 1) % hubs.length], true);
@@ -1057,10 +1068,11 @@
     document.querySelectorAll("#hubtabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.hub === code)));
     lastBoardKeys = new Set();
     renderBoard(animate);
+    if (section === "intro") followTicker();
   }
 
   function renderBoard(animate) {
-    if (!deps.size || !byCode.has(boardHub)) return;
+    if (!deps.has(boardHub) || !byCode.has(boardHub)) return;
     const hub = A[byCode.get(boardHub)];
     const now = hubNow(boardHub);
     $("dep-clock").innerHTML = now == null ? "" : `${fmtTime(now)}<small>${esc(T("localTime", boardHub))}</small>`;
@@ -1078,7 +1090,7 @@
         <span class="to"><span>${esc(t[2])}</span><small>${t[0]} · ${esc(AL[f.al][0])}</small></span>
         <span class="tm">${fmtTime(f.min)}</span>
         <span class="st${f.due <= 5 ? " now" : ""}">${esc(dueText(f.due))}</span>`;
-      b.setAttribute("aria-label", T("depAria", f.fn, hub[2], t[2], fmtTime(f.min), f.due <= 0 ? T("dueInLong", 0) : T("dueInLong", f.due)));
+      b.setAttribute("aria-label", T("depAria", f.fn, hub[2], t[2], fmtTime(f.min), T("dueInLong", Math.max(0, f.due))));
       b.onclick = () => go(`route/${boardHub}/${t[0]}`);
       li.appendChild(b);
       list.appendChild(li);
@@ -1089,34 +1101,48 @@
     $("dep-all").textContent = T("depAll", hub[2]);
   }
 
-  function buildTicker() {
-    if (!deps.size) return;
-    let items = [];
-    for (const span of [90, 180, 360]) {
-      items = [...deps.keys()].flatMap((c) => upcoming(c, 0, span)).sort((x, y) => x.due - y.due);
-      if (items.length >= 14) break;
-    }
-    // mix the hubs so the strip isn't one airport after another
-    const byHub = new Map();
-    items.forEach((f) => { if (!byHub.has(f.hub)) byHub.set(f.hub, []); byHub.get(f.hub).push(f); });
-    const mixed = [];
-    for (let i = 0; mixed.length < 32; i++) {
-      let added = false;
-      byHub.forEach((l) => { if (l[i] && mixed.length < 32) { mixed.push(l[i]); added = true; } });
-      if (!added) break;
-    }
-    const ticker = $("ticker"), track = $("tick-track");
-    if (!mixed.length) { ticker.hidden = true; return; }
-    const html = (copy) => mixed.map((f) => {
-      const t = A[f.d];
-      const label = T("depAria", f.fn, A[byCode.get(f.hub)][2], t[2], fmtTime(f.min), T("dueInLong", Math.max(0, f.due)));
-      return `<button type="button" class="tick-item" data-r="${f.hub}/${t[0]}"${copy ? ' tabindex="-1" aria-hidden="true"' : ` aria-label="${esc(label)}"`}>
-        <b>${esc(f.fn)}</b><span class="r">${f.hub} → ${t[0]}</span><span>${fmtTime(f.min)}</span></button>`;
-    }).join("");
-    track.innerHTML = `<div class="tick-copy">${html(false)}</div><div class="tick-copy" aria-hidden="true">${html(true)}</div>`;
-    track.style.setProperty("--tick-dur", `${mixed.length * 4}s`);
-    track.querySelectorAll(".tick-item").forEach((b) => { b.onclick = () => go("route/" + b.dataset.r); });
-    ticker.hidden = false;
+  // ---------- ticker: departures from the airport you're looking at ----------
+  // start screen: the board's airport; an airport or one of its routes: that airport;
+  // an airline or aircraft map: stays on the last airport shown
+  function followTicker() {
+    let code = null;
+    if (routeOpen) code = A[routeOpen.s][0];
+    else if (view && view.mode === "airport") code = view.o[0];
+    else if (!view) code = boardHub;
+    if (code && code !== tickCode) buildTicker(code, false);
+  }
+
+  function buildTicker(code, force) {
+    tickCode = code;
+    loadDeps(code).then(() => {
+      if (tickCode !== code) return;   // the person already moved on
+      if (!force && tickBuilt === code) return;
+      let items = [];
+      for (const span of [120, 360, 720]) {
+        items = upcoming(code, 0, span);
+        if (items.length >= 8) break;
+      }
+      items = items.slice(0, 24);
+      const ticker = $("ticker"), track = $("tick-track");
+      $("tick-code").textContent = code;
+      if (!items.length) { ticker.hidden = true; tickBuilt = code; return; }
+      const from = A[byCode.get(code)][2];
+      // repeat short lists so the strip is always full before it loops
+      let row = items.slice();
+      while (row.length < 12) row = row.concat(items);
+      const html = (copy) => row.map((f, i) => {
+        const t = A[f.d];
+        const hidden = copy || i >= items.length;
+        const label = T("depAria", f.fn, from, t[2], fmtTime(f.min), T("dueInLong", Math.max(0, f.due)));
+        return `<button type="button" class="tick-item" data-r="${code}/${t[0]}"${hidden ? ' tabindex="-1" aria-hidden="true"' : ` aria-label="${esc(label)}"`}>
+          <b>${esc(f.fn)}</b><span class="r">→ ${t[0]} ${esc(t[2])}</span><span>${fmtTime(f.min)}</span></button>`;
+      }).join("");
+      track.innerHTML = `<div class="tick-copy">${html(false)}</div><div class="tick-copy" aria-hidden="true">${html(true)}</div>`;
+      track.style.setProperty("--tick-dur", `${row.length * 4}s`);
+      track.querySelectorAll(".tick-item").forEach((b) => { b.onclick = () => go("route/" + b.dataset.r); });
+      ticker.hidden = false;
+      tickBuilt = code;
+    });
   }
 
   // ---------- the world map's busiest routes, drawn on the start screen ----------
@@ -1145,80 +1171,13 @@
     });
   }
 
-  // ---------- planes ----------
-  const planeLayer = L.layerGroup().addTo(map);
-  const PLANE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5c.9 0 1.4.8 1.4 1.8V9l8.1 4.8v2.1l-8.1-2.5v4.8l2.4 1.8v1.5L12 20.5l-3.8 1v-1.5l2.4-1.8v-4.8l-8.1 2.5v-2.1L10.6 9V3.3c0-1 .5-1.8 1.4-1.8z"/></svg>';
-  let planes = [], planeRaf = 0;
-
-  function refreshPlanes() {
-    let paths = [];
-    if (routeOpen) {
-      const p = arc(A[routeOpen.s], A[routeOpen.d]);
-      paths = [p, p];
-    } else if (view && view.mode === "airport") {
-      const top = [...routeLines.keys()].map((k) => [k, (pairMap.get(k) || { als: [] }).als.length])
-        .sort((x, y) => y[1] - x[1]).slice(0, 14);
-      paths = top.map(([k]) => routeLines.get(k).getLatLngs().map((ll) => [ll.lat, ll.lng]));
-    } else if (view && view.mode === "network") {
-      paths = [...new Set(routeLines.values())].slice(0, 16).map((l) => l.getLatLngs().map((ll) => [ll.lat, ll.lng]));
-    } else if (introPairs) {
-      paths = introPairs.slice(0, 34).map(([s, d], i) => (i % 2 ? arc(A[d], A[s]) : arc(A[s], A[d])));
-    }
+  // called whenever what's shown changes: map label and the ticker's airport
+  function refreshMap() {
     const tag = $("map-tag");
     if (tag) {
-      const txt = !view ? T("mapTagIntro") : view.mode === "airport" && !routeOpen ? T("mapTagAirport", paths.length) : "";
-      tag.hidden = !txt;
-      tag.innerHTML = txt ? `<i></i>${esc(txt)}` : "";
+      tag.hidden = !!view;
+      tag.innerHTML = view ? "" : `<i></i>${esc(T("mapTagIntro"))}`;
     }
-    setPlanes(paths);
-  }
-
-  function setPlanes(paths) {
-    planeLayer.clearLayers();
-    planes = [];
-    cancelAnimationFrame(planeRaf);
-    if (REDUCED || motionOff) return;
-    const now = performance.now();
-    paths.forEach((pts, i) => {
-      if (pts.length < 2) return;
-      const cum = [0];
-      for (let j = 1; j < pts.length; j++) cum.push(cum[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]));
-      const total = cum[cum.length - 1];
-      if (!total) return;
-      const dur = Math.min(32000, 7000 + total * 170);
-      const m = L.marker(pts[0], {
-        icon: L.divIcon({ className: "plane-ic", html: PLANE_SVG, iconSize: [19, 19], iconAnchor: [9.5, 9.5] }),
-        interactive: false, keyboard: false,
-      }).addTo(planeLayer);
-      // two planes on one route: start them half a trip apart
-      const offset = paths.length === 2 ? i * 0.5 : Math.random();
-      planes.push({ pts, cum, total, dur, t0: now - offset * dur, m });
-    });
-    if (planes.length) planeRaf = requestAnimationFrame(stepPlanes);
-  }
-
-  function along(p, f) {
-    const target = f * p.total;
-    let j = 1;
-    while (j < p.cum.length - 1 && p.cum[j] < target) j++;
-    const a = p.pts[j - 1], b = p.pts[j];
-    const seg = p.cum[j] - p.cum[j - 1] || 1;
-    const u = Math.min(1, Math.max(0, (target - p.cum[j - 1]) / seg));
-    return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-  }
-
-  function stepPlanes(t) {
-    planes.forEach((p) => {
-      const f = ((t - p.t0) % p.dur) / p.dur;
-      const ll = along(p, f), ahead = along(p, Math.min(1, f + 0.01));
-      p.m.setLatLng(ll);
-      const el = p.m.getElement();
-      if (!el) return;
-      const a = map.latLngToLayerPoint(ll), b = map.latLngToLayerPoint(ahead);
-      if (a.x !== b.x || a.y !== b.y) el.firstChild.style.transform = `rotate(${Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 90}deg)`;
-      // fade in after takeoff and out before landing
-      el.style.opacity = String(Math.min(1, f * 12, (1 - f) * 12));
-    });
-    planeRaf = requestAnimationFrame(stepPlanes);
+    if (A.length && $("tick-code")) followTicker();
   }
 })();

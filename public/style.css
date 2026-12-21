@@ -576,8 +576,6 @@ footer a { color: var(--accent); }
 .leaflet-bar { border: 0 !important; }
 .leaflet-bar a { background: var(--graphite); color: var(--on-dark); border-color: #45433F; border-radius: 0 !important; }
 .leaflet-bar a:hover { background: var(--accent); color: #fff; }
-.plane-ic { pointer-events: none; }
-.plane-ic svg { width: 100%; height: 100%; display: block; fill: var(--on-dark); stroke: #2B2A28; stroke-width: 1; paint-order: stroke; }
 .map-tag {
   position: absolute; z-index: 500; right: .75rem; top: .75rem; pointer-events: none;
   background: var(--graphite); color: var(--on-dark); border: 1px solid #45433F;
