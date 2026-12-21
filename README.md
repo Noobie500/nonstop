@@ -27,15 +27,15 @@ Vercel Web Analytics (cookieless) counts page views. On the free plan it can't r
 
 ## Licence
 
-Site code: © 2026 Noobie502, all rights reserved (`LICENSE`). Built data in `public/data/`: ODbL 1.0 (`DATA-LICENSE.md`). Leaflet (BSD-2) and the fonts (OFL) keep their own licences.
+Site code: © 2026 Noobie500, all rights reserved (`LICENSE`). Built data in `public/data/`: ODbL 1.0 (`DATA-LICENSE.md`). Leaflet (BSD-2) and the fonts (OFL) keep their own licences.
 
 ## Data
 
 | What | Source | Freshness |
 |---|---|---|
 | Routes, carriers, scheduled flight time | [Jonty/airline-route-data](https://github.com/Jonty/airline-route-data) (scraped from FlightsFrom.com; operating carriers only, no codeshares) | weekly |
-| Flights seen, aircraft types, takeoff times | [adsb.lol](https://www.adsb.lol) ADS-B history (ODbL) | last 7 days |
-| Aircraft for routes not seen in tracking | [OpenFlights](https://openflights.org/data) (ODbL) | 2014, labelled as such |
+| Flights seen, aircraft types, takeoff times | [adsb.lol](https://www.adsb.lol) ADS-B history (ODbL) | last 14 days |
+| Airport time zones | airline-route-data | weekly |
 
 How flights are derived from tracking (`scripts/observed.py`):
 - Each aircraft's daily track is split into legs; a leg's ends are matched to airports (within 10 km if seen low, 60 km if first/last seen mid-climb because of patchy receiver coverage).
@@ -51,7 +51,7 @@ Data checks done on every build (`scripts/build_data.py` prints a report):
 - Flights whose radio call sign isn't a flight number (e.g. `RYR8HG`) are shown as call signs.
 - Takeoff times were spot-checked against published timetables (SQ 308, TG 916, TG 102): they match actual takeoff, 20–40 min after the timetable departure.
 
-Limits: coverage depends on volunteer receivers, so some regions (parts of Africa, Central Asia, oceans) have gaps; those routes fall back to 2014 aircraft data or show "not seen".
+Limits: coverage depends on volunteer receivers, so some regions (parts of Africa, Central Asia, oceans) have gaps; those routes show "not seen".
 
 ## Building the data
 

@@ -4,7 +4,7 @@
      Operating carriers only, so no codeshares.
   2. Flights actually seen (flight numbers, aircraft, takeoff times): adsb.lol ADS-B history
      (ODbL), pre-processed per day by scripts/observed.py into <observed_dir>/*.json.
-  3. Fallback aircraft for routes not seen in (2): OpenFlights routes.dat (2014, ODbL).
+  (Routes not seen in tracking are marked as such; the old 2014 OpenFlights fallback was removed.)
 
 Usage:
   python3 scripts/build_data.py <airline_routes.json> <observed_dir> <openflights_dir> <out_dir>
@@ -307,10 +307,8 @@ for (s, d), ce in sorted(CR.items()):
                 rows.sort(key=lambda x: (x[1] if x[1] >= 0 else 9999))
                 det.append([al_idx[a], 1, rows[:14]])
                 stats["airline_routes_observed"] += 1
-            elif any(airline_type(n) and k_route <= max_range(n) * 1.1 for n in of2014.get((s, d, a), ())):
-                det.append([al_idx[a], 2, [tix(n) for n in sorted(of2014[(s, d, a)]) if airline_type(n) and k_route <= max_range(n) * 1.1]])
-                stats["airline_routes_2014"] += 1
             else:
+                # not seen in tracking: say so, rather than fall back on 2014 OpenFlights records
                 det.append([al_idx[a], 0, []])
                 stats["airline_routes_none"] += 1
         stats["routes_observed"] += any_obs
@@ -349,4 +347,4 @@ print("aircraft observations removed:", dict(stats_t))
 print("aircraft families:", ", ".join(f"{f} ({len(fam_pairs[f])})" for f in fams))
 print(f"{len(used)} airports, {len(al_list)} airlines, {stats['routes']} routes; "
       f"{stats['routes_observed']} routes with flights seen over {len(days)} day(s); airline-routes: "
-      f"{stats['airline_routes_observed']} seen, {stats['airline_routes_2014']} 2014 fallback, {stats['airline_routes_none']} no aircraft data")
+      f"{stats['airline_routes_observed']} seen, {stats['airline_routes_none']} no aircraft data")

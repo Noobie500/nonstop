@@ -3,7 +3,7 @@
   const HUBS = ["BKK", "SIN", "DXB", "LHR", "FRA", "IST", "ATL", "LAX", "SYD", "HND"];
   const AIRLINE_PICKS = ["TG", "SQ", "EK", "QF", "LH", "FR", "WN", "AK"];
   const AIRCRAFT_PICKS = ["Airbus A380", "Boeing 747", "Boeing 787 Dreamliner", "Airbus A350", "Airbus A220", "COMAC C919"];
-  const VER = 15;
+  const VER = 16;
   const R = 6371;
   const COPIES = [-360, 0, 360];
   const KEY = (s, d) => s * 10000 + d;
@@ -141,6 +141,7 @@
       als.forEach((al) => alPairs[al].push([s, d]));
     }));
     drawBase();
+    styleBase();
     buildIntro();
     showMeta();
     initLive();
@@ -157,13 +158,22 @@
       COPIES.forEach((off) => {
         const r0 = (n > 100 ? 3 : n > 20 ? 2.2 : 1.6) + (COARSE ? 0.8 : 0);
         L.circleMarker([a[4], a[5] + off], {
-          renderer: canvas, radius: r0 * dotScale(), r0, interactive: false,
+          renderer: canvas, radius: r0 * dotScale(), r0, n, interactive: false,
           stroke: false, fillColor: "#A39C8C", fillOpacity: 0.65,
         }).addTo(baseLayer);
       });
     });
   }
-  const dimBase = (o) => baseLayer.eachLayer((m) => m.setStyle({ fillOpacity: o }));
+  // smaller airports only appear as you zoom in, so the world map isn't a solid carpet of dots
+  // (airports that are part of what's on screen are drawn separately and always show)
+  let baseOpacity = 0.65;
+  const minRoutesAt = (z) => (z < 3 ? 20 : z < 4 ? 8 : z < 5 ? 3 : 0);
+  const shownAtZoom = (i) => ROUTES[i].length >= minRoutesAt(map.getZoom());
+  function styleBase() {
+    const min = minRoutesAt(map.getZoom());
+    baseLayer.eachLayer((m) => m.setStyle({ fillOpacity: m.options.n >= min ? baseOpacity : 0 }));
+  }
+  const dimBase = (o) => { baseOpacity = o; styleBase(); };
 
   // ---------- picking airports on the map ----------
   // Dots are a few pixels wide, so instead of hitting the dot exactly, a click or tap
@@ -171,7 +181,7 @@
   // Hovering shows which airport a click would open.
   const PICK_PX = COARSE ? 28 : 18;
   function dotScale() { return Math.min(2.4, 1 + Math.max(0, map.getZoom() - 2) * 0.35); }
-  map.on("zoomend", () => { const f = dotScale(); baseLayer.eachLayer((m) => m.setRadius(m.options.r0 * f)); });
+  map.on("zoomend", () => { const f = dotScale(); baseLayer.eachLayer((m) => m.setRadius(m.options.r0 * f)); styleBase(); });
   const hoverRing = L.circleMarker([0, 0], { renderer: canvas, radius: 8, color: "#F4EFE4", weight: 2, fillColor: "#B49CFF", fillOpacity: 1, interactive: false });
   const hoverTip = L.tooltip({ direction: "top", offset: [0, -9], className: "pick-tip" });
   let picked = null, pickRaf = 0;
@@ -190,6 +200,7 @@
       for (const off of COPIES) {
         const ll = L.latLng(a[4], a[5] + off);
         if (!b.contains(ll)) continue;
+        if (!shownAtZoom(i) && !inView(i)) continue;   // hidden at this zoom: can't be picked
         const p = map.latLngToContainerPoint(ll);
         const d = Math.hypot(p.x - pt.x, p.y - pt.y);
         if (d > PICK_PX) continue;
@@ -819,8 +830,6 @@
               <td>${tys.map((x) => esc(types[x])).join(", ") || "–"}</td>
               <td class="often">${often(n)}</td></tr>`).join("")}</tbody></table>
             ${data.some(([label]) => label.endsWith("*")) ? `<p class="fl-note">${T("callSignNote")}</p>` : ""}`;
-        } else if (src === 2) {
-          body = `<p><span class="tag">${T("tag2014")}</span> ${T("old2014", data.map((x) => esc(types[x])).join(", "))}</p>`;
         } else {
           body = `<p>${T("noneTracked")}</p>`;
         }
@@ -866,7 +875,7 @@
       `**Browser:** ${navigator.userAgent}`,
     ].join("\n");
     const title = `Issue: ${document.title.replace(/ · Where to fly direct$/, "")}`;
-    return `https://github.com/Noobie502/nonstop/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+    return `https://github.com/Noobie500/nonstop/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
   }
   const report = $("report");
   ["pointerdown", "focus", "click"].forEach((ev) => report.addEventListener(ev, () => { report.href = reportUrl(); }));
@@ -1077,7 +1086,7 @@
       .filter((f) => f.due != null && f.due >= from && f.due <= to)
       .sort((x, y) => x.due - y.due || x.fn.localeCompare(y.fn));
   }
-  const dueText = (m) => (m <= 5 ? T("dueNow") : T("dueIn", m));
+  const dueText = (m) => (m <= 0 ? T("dueNow") : T("dueIn", m));
 
   function initLive() {
     // header numbers
@@ -1140,7 +1149,7 @@
     const hub = A[byCode.get(boardHub)];
     const now = hubNow(boardHub);
     $("dep-clock").innerHTML = now == null ? "" : `${fmtTime(now)}<small>${esc(T("localTime", boardHub))}</small>`;
-    const rows = upcoming(boardHub, -5, 6 * 60).slice(0, 8);
+    const rows = upcoming(boardHub, 0, 6 * 60).slice(0, 8);
     const list = $("dep-list");
     const keys = new Set(rows.map((f) => f.fn + f.min));
     list.innerHTML = "";
@@ -1153,7 +1162,7 @@
       b.innerHTML = `<span class="fn">${esc(f.fn)}</span>
         <span class="to"><span>${esc(t[2])}</span><small>${t[0]} · ${esc(AL[f.al][0])}</small></span>
         <span class="tm">${fmtTime(f.min)}</span>
-        <span class="st${f.due <= 5 ? " now" : ""}">${esc(dueText(f.due))}</span>`;
+        <span class="st${f.due <= 0 ? " now" : ""}">${esc(dueText(f.due))}</span>`;
       b.setAttribute("aria-label", T("depAria", f.fn, hub[2], t[2], fmtTime(f.min), T("dueInLong", Math.max(0, f.due))));
       b.onclick = () => go(`route/${boardHub}/${t[0]}`);
       li.appendChild(b);

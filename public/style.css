@@ -609,3 +609,24 @@ footer a { color: var(--accent); }
 /* map: the nearest airport under the pointer is highlighted and clickable */
 .leaflet-container.picking, .leaflet-container.picking .leaflet-interactive { cursor: pointer; }
 .pick-tip { font-size: .85rem; padding: .35rem .6rem; }
+
+/* icons: drawn shapes in the text colour (replaces emoji, which look different on every device) */
+.ic { display: inline-block; width: 1.1em; height: 1.1em; flex: none; vertical-align: -.18em; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.ic-gear { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3.2'/%3E%3Cpath d='M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1'/%3E%3C/svg%3E"); }
+.ic-dice { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='3.5' width='17' height='17' rx='3'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.2' fill='black'/%3E%3Ccircle cx='15.5' cy='15.5' r='1.2' fill='black'/%3E%3Ccircle cx='12' cy='12' r='1.2' fill='black'/%3E%3C/svg%3E"); }
+.ic-flag { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 21V4h12l-2.5 4L17 12H5'/%3E%3C/svg%3E"); }
+.ic-list { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'/%3E%3C/svg%3E"); }
+.ic-map { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5l6-3 6 3 6-3v14l-6 3-6-3-6 3z M9 3.5v14 M15 6.5v14'/%3E%3C/svg%3E"); }
+.ic-search { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5L21 21'/%3E%3C/svg%3E"); }
+.ic-plane { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M12 1.5c.9 0 1.4.8 1.4 1.8V9l8.1 4.8v2.1l-8.1-2.5v4.8l2.4 1.8v1.5L12 20.5l-3.8 1v-1.5l2.4-1.8v-4.8l-8.1 2.5v-2.1L10.6 9V3.3c0-1 .5-1.8 1.4-1.8z'/%3E%3C/svg%3E"); }
+.brand .plane.ic { width: 1.6rem; height: 1.6rem; font-size: 1rem; }
+.search-icon.ic { width: 1.15rem; height: 1.15rem; transform: translateY(-50%); }
+.brand .plane.ic { transform: rotate(45deg); }
+/* header numbers: one line under the name */
+.brand { padding-bottom: .45rem; }
+.livecount { margin: 0; padding: 0 1.1rem .6rem; flex-wrap: nowrap; gap: .9rem; font-size: .7rem; overflow: hidden; }
+.livecount span + span::before { content: "·"; margin-right: .9rem; color: #6E6A60; }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  .livecount { padding: 0 1rem .55rem; gap: .6rem; font-size: .66rem; flex-wrap: wrap; }
+  .livecount span + span::before { margin-right: .6rem; }
+}

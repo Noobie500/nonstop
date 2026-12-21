@@ -18,7 +18,7 @@
   <link rel="preload" href="vendor/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="vendor/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body data-view="list" data-section="intro">
   <a class="skip" href="#q" data-i18n="skip">Skip to search</a>
@@ -26,14 +26,13 @@
   <div id="panel">
     <div class="topbar">
     <header class="brand">
-      <span class="plane" aria-hidden="true">✈</span>
+      <span class="plane ic ic-plane" aria-hidden="true"></span>
       <div class="brand-text">
         <h1><a href="#" id="home">Where to fly direct</a></h1>
         <p data-i18n="tagline">Every nonstop flight on one map</p>
-        <p class="livecount" id="livecount" aria-live="off"></p>
       </div>
       <details class="settings" id="settings">
-        <summary data-i18n-html="settings"><span aria-hidden="true">⚙</span> <span class="set-text">Settings</span></summary>
+        <summary data-i18n-html="settings"><span class="ic ic-gear" aria-hidden="true"></span> <span class="set-text">Settings</span></summary>
         <div class="settings-body">
           <fieldset>
             <legend><span lang="en">Language</span> · <span lang="pl">Język</span></legend>
@@ -53,6 +52,7 @@
         </div>
       </details>
     </header>
+    <p class="livecount" id="livecount"></p>
     <div class="ticker" id="ticker" hidden>
       <span class="tick-label" aria-hidden="true"><i></i><span data-i18n="tickLabel">DEPARTING</span> <span id="tick-code"></span></span>
       <div class="tick-viewport"><div class="tick-track" id="tick-track"></div></div>
@@ -63,13 +63,13 @@
     <search class="search" role="search">
       <label for="q" class="field-label" data-i18n="searchLabel">Search for an airport, airline or aircraft</label>
       <div class="search-box">
-        <span class="search-icon" aria-hidden="true">⌕</span>
+        <span class="search-icon ic ic-search" aria-hidden="true"></span>
         <input id="q" type="text" placeholder="e.g. Bangkok, Qantas, A380" data-i18n-attr="placeholder:searchPh" autocomplete="off" spellcheck="false"
                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest" aria-describedby="q-hint">
       </div>
       <p id="q-hint" class="sr" data-i18n="searchHint">Type at least 2 letters, then use the up and down arrow keys to pick a result and Enter to open it.</p>
       <ul id="suggest" role="listbox" aria-label="Search results" data-i18n-attr="aria-label:searchResultsLabel" hidden></ul>
-      <button id="random" class="btn secondary surprise" type="button"><span aria-hidden="true">🎲</span> <span class="surprise-text" data-i18n="surprise">Surprise me</span></button>
+      <button id="random" class="btn secondary surprise" type="button"><span class="ic ic-dice" aria-hidden="true"></span> <span class="surprise-text" data-i18n="surprise">Surprise me</span></button>
     </search>
 
     <main id="content">
@@ -129,7 +129,7 @@
               <select id="al-filter"></select>
             </div>
             <div class="field">
-              <label for="ac-filter" class="field-label" data-i18n-html="aircraftLabel">Aircraft <span class="hint">(seen in the last week)</span></label>
+              <label for="ac-filter" class="field-label" data-i18n-html="aircraftLabel">Aircraft <span class="hint">(seen in the last 2 weeks)</span></label>
               <select id="ac-filter" disabled><option value="">Loading…</option></select>
             </div>
             <div class="field">
@@ -192,16 +192,16 @@
 
     <footer>
       <p id="data-date" data-i18n="dataDate">Routes are updated every week.</p>
-      <p class="legal" data-i18n-html="legal">© 2026 Noobie502. Site code all rights reserved. Route and flight data: <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL<span class="sr"> (opens in a new tab)</span></a>.</p>
+      <p class="legal" data-i18n-html="legal">© 2026 Noobie500. Site code all rights reserved. Route and flight data: <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL<span class="sr"> (opens in a new tab)</span></a>.</p>
       <div class="foot-row">
         <details class="about">
           <summary data-i18n="aboutData">About the data</summary>
           <p data-i18n-html="about1"><b>Routes</b> come from <a href="https://github.com/Jonty/airline-route-data" target="_blank" rel="noopener">airline-route-data<span class="sr"> (opens in a new tab)</span></a>, which lists the airlines that operate each route (codeshares are left out).</p>
-          <p data-i18n-html="about2"><b>Flights, takeoff times and aircraft</b> come from planes tracked by volunteer radio receivers in the last week, via <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol<span class="sr"> (opens in a new tab)</span></a> (ODbL). Some regions have few receivers, so a few routes show no flights. Older aircraft records are from <a href="https://openflights.org/data" target="_blank" rel="noopener">OpenFlights<span class="sr"> (opens in a new tab)</span></a> (2014).</p>
+          <p data-i18n-html="about2"><b>Flights, takeoff times and aircraft</b> come from planes tracked by volunteer radio receivers in the last 2 weeks, via <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol<span class="sr"> (opens in a new tab)</span></a> (ODbL). Some regions have few receivers, so some routes show no flights. Routes are only shown with flights we actually saw: no old or guessed records.</p>
           <p data-i18n="about3">We count visits and clicks anonymously with Vercel Web Analytics (no cookies, nothing that identifies you).</p>
           <p data-i18n-html="about4">Always check the airline or a booking site before you travel. Map: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth<span class="sr"> (opens in a new tab)</span></a>.</p>
         </details>
-        <a id="report" data-i18n-html="report" class="btn secondary report" href="https://github.com/Noobie502/nonstop/issues/new" target="_blank" rel="noopener"><span aria-hidden="true">⚑</span> Report an issue<span class="sr"> (opens GitHub in a new tab; needs a free GitHub account)</span></a>
+        <a id="report" data-i18n-html="report" class="btn secondary report" href="https://github.com/Noobie500/nonstop/issues/new" target="_blank" rel="noopener"><span class="ic ic-flag" aria-hidden="true"></span> Report an issue<span class="sr"> (opens GitHub in a new tab; needs a free GitHub account)</span></a>
       </div>
     </footer>
   </div>
@@ -211,8 +211,8 @@
   <button type="button" id="map-home" class="btn map-home" data-i18n-html="mapHome"><span aria-hidden="true">←</span> Back to world map</button>
 
   <nav class="view-tabs" aria-label="Switch view" data-i18n-attr="aria-label:switchView">
-    <button type="button" id="show-list" aria-pressed="true" data-i18n-html="list"><span aria-hidden="true">☰</span> List</button>
-    <button type="button" id="show-map" aria-pressed="false" data-i18n-html="map"><span aria-hidden="true">🗺</span> Map</button>
+    <button type="button" id="show-list" aria-pressed="true" data-i18n-html="list"><span class="ic ic-list" aria-hidden="true"></span> List</button>
+    <button type="button" id="show-map" aria-pressed="false" data-i18n-html="map"><span class="ic ic-map" aria-hidden="true"></span> Map</button>
   </nav>
 
   <div id="live" class="sr" aria-live="polite" aria-atomic="true"></div>
@@ -221,7 +221,7 @@
   <script src="va-init.js"></script>
   <script defer src="/_vercel/insights/script.js"></script>
   <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-  <script src="i18n.js?v=15"></script>
-  <script src="app.js?v=15"></script>
+  <script src="i18n.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
