@@ -3,7 +3,7 @@
   const HUBS = ["BKK", "SIN", "DXB", "LHR", "FRA", "IST", "ATL", "LAX", "SYD", "HND"];
   const AIRLINE_PICKS = ["TG", "SQ", "EK", "QF", "LH", "FR", "WN", "AK"];
   const AIRCRAFT_PICKS = ["Airbus A380", "Boeing 747", "Boeing 787 Dreamliner", "Airbus A350", "Airbus A220", "COMAC C919"];
-  const VER = 14;
+  const VER = 15;
   const R = 6371;
   const COPIES = [-360, 0, 360];
   const KEY = (s, d) => s * 10000 + d;
@@ -155,16 +155,88 @@
     order.forEach((i) => {
       const a = A[i], n = ROUTES[i].length;
       COPIES.forEach((off) => {
+        const r0 = (n > 100 ? 3 : n > 20 ? 2.2 : 1.6) + (COARSE ? 0.8 : 0);
         L.circleMarker([a[4], a[5] + off], {
-          renderer: canvas, radius: (n > 100 ? 3 : n > 20 ? 2.2 : 1.6) + (COARSE ? 0.8 : 0),
+          renderer: canvas, radius: r0 * dotScale(), r0, interactive: false,
           stroke: false, fillColor: "#A39C8C", fillOpacity: 0.65,
-        }).bindTooltip(`${esc(a[2])} (${a[0]})`, { direction: "top", offset: [0, -4] })
-          .on("click", () => go(a[0]))
-          .addTo(baseLayer);
+        }).addTo(baseLayer);
       });
     });
   }
   const dimBase = (o) => baseLayer.eachLayer((m) => m.setStyle({ fillOpacity: o }));
+
+  // ---------- picking airports on the map ----------
+  // Dots are a few pixels wide, so instead of hitting the dot exactly, a click or tap
+  // picks the nearest airport within PICK_PX (busier airports win close calls).
+  // Hovering shows which airport a click would open.
+  const PICK_PX = COARSE ? 28 : 18;
+  function dotScale() { return Math.min(2.4, 1 + Math.max(0, map.getZoom() - 2) * 0.35); }
+  map.on("zoomend", () => { const f = dotScale(); baseLayer.eachLayer((m) => m.setRadius(m.options.r0 * f)); });
+  const hoverRing = L.circleMarker([0, 0], { renderer: canvas, radius: 8, color: "#F4EFE4", weight: 2, fillColor: "#B49CFF", fillOpacity: 1, interactive: false });
+  const hoverTip = L.tooltip({ direction: "top", offset: [0, -9], className: "pick-tip" });
+  let picked = null, pickRaf = 0;
+
+  // which airports belong to what's on screen: they win close calls and open in context
+  function inView(i) {
+    if (!view) return false;
+    if (view.mode === "airport") return i === view.i || routeLines.has(KEY(view.i, i));
+    return !!(view.served && view.served.has(i));
+  }
+  function nearestAirport(pt) {
+    const b = map.getBounds().pad(0.05);
+    let best = null, bestScore = Infinity;
+    for (let i = 0; i < A.length; i++) {
+      const a = A[i];
+      for (const off of COPIES) {
+        const ll = L.latLng(a[4], a[5] + off);
+        if (!b.contains(ll)) continue;
+        const p = map.latLngToContainerPoint(ll);
+        const d = Math.hypot(p.x - pt.x, p.y - pt.y);
+        if (d > PICK_PX) continue;
+        const score = d - Math.min(6, Math.log2(1 + ROUTES[i].length)) - (inView(i) ? 10 : 0);
+        if (score < bestScore) { bestScore = score; best = { i, ll }; }
+      }
+    }
+    return best;
+  }
+  function pickLabel(i) {
+    const a = A[i], name = `${esc(a[2])} (${a[0]})`;
+    if (view && view.mode === "airport" && i !== view.i && routeLines.has(KEY(view.i, i))) return `${esc(view.o[2])} → ${name} · ${fmtDist(distKm(view.o, a))}`;
+    if (view && view.mode === "network" && view.per && view.per.has(i)) return `${name} · ${plural(view.per.get(i), "route")}`;
+    return name;
+  }
+  function openPicked(i) {
+    if (view && view.mode === "airport" && i !== view.i && routeLines.has(KEY(view.i, i))) go(`route/${view.o[0]}/${A[i][0]}`);
+    else if (view && view.mode === "network" && view.served && view.served.has(i)) go(view.openHash(i));
+    else go(A[i][0]);
+  }
+  function showPick(p) {
+    const el = map.getContainer();
+    if (!p) {
+      if (picked) { hoverRing.remove(); map.closeTooltip(hoverTip); el.classList.remove("picking"); if (view && view.mode === "airport") hover(null); }
+      picked = null; return;
+    }
+    if (picked && picked.i === p.i) return;
+    picked = p;
+    hoverRing.setLatLng(p.ll).addTo(map);
+    hoverTip.setLatLng(p.ll).setContent(pickLabel(p.i));
+    map.openTooltip(hoverTip);
+    el.classList.add("picking");
+    if (view && view.mode === "airport") hover(routeLines.has(KEY(view.i, p.i)) ? KEY(view.i, p.i) : null);
+  }
+  if (!COARSE) {
+    map.on("mousemove", (e) => {
+      cancelAnimationFrame(pickRaf);
+      pickRaf = requestAnimationFrame(() => showPick(A.length ? nearestAirport(e.containerPoint) : null));
+    });
+    map.on("mouseout movestart zoomstart", () => showPick(null));
+  }
+  map.on("click", (e) => {
+    // a route line handled this click already
+    if (performance.now() - lastGo < 100) return;
+    const p = A.length && nearestAirport(e.containerPoint);
+    if (p) { showPick(null); openPicked(p.i); }
+  });
 
   function showMeta() {
     const days = META.observedDays || [];
@@ -211,7 +283,9 @@
   const alKey = (i) => encodeURIComponent(AL[i][1] || AL[i][0]);
 
   // ---------- history: every view has a URL, browser Back works ----------
+  let lastGo = 0;
   function go(hash) {
+    lastGo = performance.now();
     depth += 1;
     history.pushState({ d: depth }, "", "#" + hash);
     render(hash, true);
@@ -308,7 +382,6 @@
     showSection("intro", focus);
     if (focus) $("q").focus();
     REDUCED ? map.setView([25, 20], 2) : map.flyTo([25, 20], 2, { duration: 0.8 });
-    drawIntroTraffic();
     refreshMap();
   }
 
@@ -463,10 +536,7 @@
       const k = KEY(i, d.i);
       const line = routeLine(pts, i, d.i, 0.5);
       routeLines.set(k, line);
-      L.circleMarker(end, { renderer: canvas, radius: COARSE ? 6 : 4, color: "#2B2A28", weight: 1, fillColor: "#B49CFF", fillOpacity: 0.95 })
-        .bindTooltip(`${esc(d.a[2])} (${d.a[0]}) · ${fmtDist(d.km)}`, { direction: "top", offset: [0, -5] })
-        .on("click", () => go(`route/${o[0]}/${d.a[0]}`))
-        .on("mouseover", () => hover(k)).on("mouseout", () => hover(null))
+      L.circleMarker(end, { renderer: canvas, radius: COARSE ? 6 : 4, color: "#2B2A28", weight: 1, fillColor: "#B49CFF", fillOpacity: 0.95, interactive: false })
         .addTo(routeLayer);
       bounds.push(end);
     });
@@ -569,7 +639,7 @@
     const served = new Set();
     directed.forEach(([s, d]) => { served.add(s); served.add(d); });
     const airports = [...perAirport].sort((x, y) => y[1] - x[1]);
-    view = { mode: "network", ...cfg };
+    view = { mode: "network", ...cfg, per: perAirport, served };
     lastRowCode = null;
     document.title = T("titleNetwork", cfg.title);
 
@@ -604,9 +674,8 @@
       L.circleMarker(ll, {
         renderer: canvas, radius: (COARSE ? 5 : 3) + 6 * Math.sqrt(n / maxN), color: "#2B2A28", weight: 1,
         fillColor: n === maxN ? "#E4DAFF" : "#B49CFF", fillOpacity: 0.95,
-      }).bindTooltip(`${esc(ap[2])} (${ap[0]}) · ${plural(n, "route")}`, { direction: "top", offset: [0, -5] })
-        .on("click", () => go(cfg.openHash(i)))
-        .addTo(routeLayer);
+        interactive: false,
+      }).addTo(routeLayer);
     });
     fitTo(pts);
     refreshMap();
@@ -1016,11 +1085,6 @@
     $("livecount").innerHTML = [[A.length, "airports"], [AL.length, "airlines"], [nRoutes, "routes"]]
       .map(([n, k]) => `<span><b>${I18N.n(n)}</b> ${esc(T(k)).toUpperCase()}</span>`).join("");
 
-    // map label (start screen only)
-    const tag = document.createElement("div");
-    tag.className = "map-tag"; tag.id = "map-tag"; tag.hidden = true;
-    tag.setAttribute("aria-hidden", "true");
-    map.getContainer().appendChild(tag);
     refreshMap();
 
     // hub tabs on the board
@@ -1145,39 +1209,8 @@
     });
   }
 
-  // ---------- the world map's busiest routes, drawn on the start screen ----------
-  let introPairs = null;
-  function drawIntroTraffic() {
-    if (!introPairs) {
-      const c = [];
-      ROUTES.forEach((list, s) => list.forEach(([d, , ...als]) => {
-        if (s < d && als.length >= 2) {
-          const km = distKm(A[s], A[d]);
-          if (km >= 1500) c.push([s, d, als.length * Math.log(km)]);
-        }
-      }));
-      // spread across the world: at most two routes per airport, so one busy country doesn't fill the map
-      const used = new Map();
-      introPairs = c.sort((x, y) => y[2] - x[2]).filter(([s, d]) => {
-        if ((used.get(s) || 0) >= 2 || (used.get(d) || 0) >= 2) return false;
-        used.set(s, (used.get(s) || 0) + 1); used.set(d, (used.get(d) || 0) + 1);
-        return true;
-      }).slice(0, 60);
-    }
-    routeLayer.clearLayers(); routeLines = new Map();
-    introPairs.forEach(([s, d]) => {
-      const line = routeLine(arc(A[s], A[d]), s, d, 0.7);
-      routeLines.set(KEY(s, d), line);
-    });
-  }
-
-  // called whenever what's shown changes: map label and the ticker's airport
+  // called whenever what's shown changes: the ticker follows the airport on screen
   function refreshMap() {
-    const tag = $("map-tag");
-    if (tag) {
-      tag.hidden = !!view;
-      tag.innerHTML = view ? "" : `<i></i>${esc(T("mapTagIntro"))}`;
-    }
     if (A.length && $("tick-code")) followTicker();
   }
 })();
