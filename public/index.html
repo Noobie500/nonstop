@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Where to fly direct: every nonstop flight on a map</title>
   <meta name="description" content="Pick any airport, airline or aircraft and see every nonstop route on a map, with the flights, takeoff times and aircraft seen this week.">
-  <meta name="theme-color" content="#0e141b">
+  <meta name="theme-color" content="#2B2A28">
   <!-- everything is served from this site: no third-party code or fonts -->
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <!-- "Add to Home Screen" on phones -->
@@ -16,18 +16,21 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preload" href="vendor/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="vendor/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body data-view="list" data-section="intro">
   <a class="skip" href="#q" data-i18n="skip">Skip to search</a>
 
   <div id="panel">
+    <div class="topbar">
     <header class="brand">
       <span class="plane" aria-hidden="true">✈</span>
       <div class="brand-text">
         <h1><a href="#" id="home">Where to fly direct</a></h1>
         <p data-i18n="tagline">Every nonstop flight on one map</p>
+        <p class="livecount" id="livecount" aria-live="off"></p>
       </div>
       <details class="settings" id="settings">
         <summary data-i18n-html="settings"><span aria-hidden="true">⚙</span> <span class="set-text">Settings</span></summary>
@@ -50,6 +53,12 @@
         </div>
       </details>
     </header>
+    <div class="ticker" id="ticker" hidden>
+      <span class="tick-label" aria-hidden="true"><i></i><span data-i18n="tickLabel">DEPARTING</span></span>
+      <div class="tick-viewport"><div class="tick-track" id="tick-track"></div></div>
+      <button type="button" class="tick-pause" id="tick-pause" aria-pressed="false" data-i18n-attr="aria-label:pauseMotion" aria-label="Pause moving departures and planes">❚❚</button>
+    </div>
+    </div>
 
     <search class="search" role="search">
       <label for="q" class="field-label" data-i18n="searchLabel">Search for an airport, airline or aircraft</label>
@@ -66,12 +75,19 @@
     <main id="content">
       <!-- start screen -->
       <section id="intro" aria-labelledby="intro-h">
-        <h2 id="intro-h" tabindex="-1" class="sr" data-i18n="getStarted">Get started</h2>
-        <ol class="how" data-i18n-html="how">
-          <li><b>Search</b> for an airport, airline or aircraft, or click any dot on the map.</li>
-          <li><b>See every nonstop flight</b> on the map and in a list.</li>
-          <li><b>Pick a destination</b> to see which airlines fly there, when, and on which aircraft.</li>
-        </ol>
+        <div class="depboard" id="depboard">
+          <div class="board-head">
+            <h2 id="intro-h" tabindex="-1" data-i18n="departingNow">Departing now</h2>
+            <p class="clock" id="dep-clock" aria-hidden="true"></p>
+          </div>
+          <div class="hubtabs" id="hubtabs" role="group" aria-label="Departure board airport" data-i18n-attr="aria-label:boardAirport"></div>
+          <div class="dep-cols" aria-hidden="true"><span data-i18n="thFlight">Flight</span><span data-i18n="colTo">To</span><span data-i18n="colTime">Time</span><span data-i18n="colStatus">Status</span></div>
+          <ul class="dep-list" id="dep-list" aria-live="off"></ul>
+          <div class="board-foot">
+            <p class="note" id="dep-note"></p>
+            <button type="button" class="btn link" id="dep-all"></button>
+          </div>
+        </div>
         <h3 data-i18n="popularAirports">Popular airports</h3>
         <div class="chips" id="hubs"></div>
         <h3 data-i18n="airlines">Airlines</h3>
@@ -205,7 +221,7 @@
   <script src="va-init.js"></script>
   <script defer src="/_vercel/insights/script.js"></script>
   <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-  <script src="i18n.js?v=12"></script>
-  <script src="app.js?v=12"></script>
+  <script src="i18n.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

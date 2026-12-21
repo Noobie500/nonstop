@@ -3,7 +3,7 @@
   const HUBS = ["BKK", "SIN", "DXB", "LHR", "FRA", "IST", "ATL", "LAX", "SYD", "HND"];
   const AIRLINE_PICKS = ["TG", "SQ", "EK", "QF", "LH", "FR", "WN", "AK"];
   const AIRCRAFT_PICKS = ["Airbus A380", "Boeing 747", "Boeing 787 Dreamliner", "Airbus A350", "Airbus A220", "COMAC C919"];
-  const VER = 12;
+  const VER = 13;
   const R = 6371;
   const COPIES = [-360, 0, 360];
   const KEY = (s, d) => s * 10000 + d;
@@ -74,8 +74,8 @@
   const baseLayer = L.layerGroup().addTo(map);
   const routeLayer = L.layerGroup().addTo(map);
   const focusLayer = L.layerGroup().addTo(map);
-  const LINE = { color: "#ffc164", weight: 1.3 };
-  const LINE_HI = { color: "#6fd8ff", weight: 3, opacity: 1 };
+  const LINE = { color: "#B49CFF", weight: 1.2 };
+  const LINE_HI = { color: "#E4DAFF", weight: 3, opacity: 1 };
 
   function fitTo(points, maxZoom = 6) {
     if (!points.length) return;
@@ -125,7 +125,7 @@
     COPIES.forEach((off) => L.geoJSON(world, {
       renderer: landRenderer, interactive: false, pane: "land",
       coordsToLatLng: (c) => L.latLng(c[1], c[0] + off),
-      style: { fillColor: "#18222c", fillOpacity: 1, stroke: false },
+      style: { fillColor: "#4A4844", fillOpacity: 1, stroke: false },
     }).addTo(map));
   }).catch(() => {});
 
@@ -143,6 +143,7 @@
     drawBase();
     buildIntro();
     showMeta();
+    initLive();
     $("loading").remove();
     depth = (history.state && history.state.d) || 0;
     render(location.hash.slice(1), false);
@@ -156,7 +157,7 @@
       COPIES.forEach((off) => {
         L.circleMarker([a[4], a[5] + off], {
           renderer: canvas, radius: (n > 100 ? 3 : n > 20 ? 2.2 : 1.6) + (COARSE ? 0.8 : 0),
-          stroke: false, fillColor: "#7d8fa1", fillOpacity: 0.65,
+          stroke: false, fillColor: "#A39C8C", fillOpacity: 0.65,
         }).bindTooltip(`${esc(a[2])} (${a[0]})`, { direction: "top", offset: [0, -4] })
           .on("click", () => go(a[0]))
           .addTo(baseLayer);
@@ -167,7 +168,7 @@
 
   function showMeta() {
     const days = META.observedDays || [];
-    const fmt = (s) => { try { return new Date(s + "T00:00:00Z").toLocaleDateString(LOC, { day: "numeric", month: "short", timeZone: "UTC" }); } catch (e) { return s; } };
+    const fmt = (s) => { try { return new Date(s + "T00:00:00Z").toLocaleDateString(LOC || "en-GB", { day: "numeric", month: "short", timeZone: "UTC" }); } catch (e) { return s; } };
     $("data-date").textContent = T("metaRoutes", META.built ? fmt(META.built) : null) +
       (days.length ? T("metaFlights", fmt(days[0]), fmt(days[days.length - 1])) : "");
   }
@@ -307,6 +308,8 @@
     showSection("intro", focus);
     if (focus) $("q").focus();
     REDUCED ? map.setView([25, 20], 2) : map.flyTo([25, 20], 2, { duration: 0.8 });
+    drawIntroTraffic();
+    refreshPlanes();
   }
 
   function buildIntro() {
@@ -460,16 +463,17 @@
       const k = KEY(i, d.i);
       const line = routeLine(pts, i, d.i, 0.5);
       routeLines.set(k, line);
-      L.circleMarker(end, { renderer: canvas, radius: COARSE ? 6 : 4, color: "#0b1015", weight: 1, fillColor: "#6fd8ff", fillOpacity: 0.95 })
+      L.circleMarker(end, { renderer: canvas, radius: COARSE ? 6 : 4, color: "#2B2A28", weight: 1, fillColor: "#B49CFF", fillOpacity: 0.95 })
         .bindTooltip(`${esc(d.a[2])} (${d.a[0]}) · ${fmtDist(d.km)}`, { direction: "top", offset: [0, -5] })
         .on("click", () => go(`route/${o[0]}/${d.a[0]}`))
         .on("mouseover", () => hover(k)).on("mouseout", () => hover(null))
         .addTo(routeLayer);
       bounds.push(end);
     });
-    L.circleMarker([o[4], o[5]], { renderer: canvas, radius: 7, color: "#0b1015", weight: 2, fillColor: "#ffc164", fillOpacity: 1, interactive: false })
+    L.circleMarker([o[4], o[5]], { renderer: canvas, radius: 7, color: "#2B2A28", weight: 2, fillColor: "#F4EFE4", fillOpacity: 1, interactive: false })
       .addTo(routeLayer);
     if (fly) fitTo(bounds);
+    refreshPlanes();
 
     // list
     const parts = [T("summaryMain", shown.length, countries)];
@@ -598,13 +602,14 @@
       const ll = [ap[4], shift(ap[5])];
       pts.push(ll);
       L.circleMarker(ll, {
-        renderer: canvas, radius: (COARSE ? 5 : 3) + 6 * Math.sqrt(n / maxN), color: "#0b1015", weight: 1,
-        fillColor: n === maxN ? "#ffc164" : "#6fd8ff", fillOpacity: 0.95,
+        renderer: canvas, radius: (COARSE ? 5 : 3) + 6 * Math.sqrt(n / maxN), color: "#2B2A28", weight: 1,
+        fillColor: n === maxN ? "#E4DAFF" : "#B49CFF", fillOpacity: 0.95,
       }).bindTooltip(`${esc(ap[2])} (${ap[0]}) · ${plural(n, "route")}`, { direction: "top", offset: [0, -5] })
         .on("click", () => go(cfg.openHash(i)))
         .addTo(routeLayer);
     });
     fitTo(pts);
+    refreshPlanes();
 
     const list = $("a-list");
     list.innerHTML = "";
@@ -676,12 +681,13 @@
     const o = A[s], t = A[d];
     const pts = arc(o, t);
     if (!routeLines.has(selectedKey)) L.polyline(pts, { renderer: canvas, ...LINE_HI, interactive: false }).addTo(focusLayer);
-    L.circleMarker(pts[0], { renderer: canvas, radius: 7, color: "#0b1015", weight: 2, fillColor: "#ffc164", fillOpacity: 1, interactive: false }).addTo(focusLayer);
-    L.circleMarker(pts[pts.length - 1], { renderer: canvas, radius: 7, color: "#0b1015", weight: 2, fillColor: "#6fd8ff", fillOpacity: 1, interactive: false }).addTo(focusLayer);
+    L.circleMarker(pts[0], { renderer: canvas, radius: 7, color: "#2B2A28", weight: 2, fillColor: "#F4EFE4", fillOpacity: 1, interactive: false }).addTo(focusLayer);
+    L.circleMarker(pts[pts.length - 1], { renderer: canvas, radius: 7, color: "#2B2A28", weight: 2, fillColor: "#B49CFF", fillOpacity: 1, interactive: false }).addTo(focusLayer);
     fitTo([pts[0], pts[pts.length - 1], pts[Math.floor(pts.length / 2)]], 7);
     document.title = T("titleRoute", o[2], t[2]);
     fillRoute();
     showSection("route", focus);
+    refreshPlanes();
     if (isMobile() && focus) setView("list");
   }
 
@@ -769,6 +775,7 @@
     routeOpen = null;
     if (view && view.mode === "airport") lastRowCode = A[d][0];
     showSection(prev, false);
+    refreshPlanes();
     if (focus !== false) refocusRow();
   }
 
@@ -853,6 +860,8 @@
   function rerender() {
     if (view && view.mode === "airport") renderAirport(false);
     if (routeOpen) fillRoute();
+    renderBoard(false);
+    buildTicker();
   }
   document.addEventListener("click", (e) => { const s = $("settings"); if (s.open && !s.contains(e.target)) s.open = false; });
   $("settings").addEventListener("keydown", (e) => { if (e.key === "Escape") { $("settings").open = false; $("settings").querySelector("summary").focus(); } });
@@ -939,4 +948,277 @@
     else if (e.key === "Enter") { e.preventDefault(); pick(active >= 0 ? active : 0); }
   });
   q.addEventListener("blur", () => setTimeout(closeSuggest, 150));
+  // =====================================================================
+  // Live layer: departures ticker, "Departing now" board, planes on the map.
+  // Everything comes from the real data: routes (network.json) and the typical
+  // takeoff times seen in tracking (data/detail/<hub>.json, local time at the airport).
+  // =====================================================================
+  const HUB_TZ = {
+    BKK: "Asia/Bangkok", SIN: "Asia/Singapore", DXB: "Asia/Dubai", LHR: "Europe/London", FRA: "Europe/Berlin",
+    IST: "Europe/Istanbul", ATL: "America/New_York", LAX: "America/Los_Angeles", SYD: "Australia/Sydney", HND: "Asia/Tokyo",
+  };
+  let motionOff = REDUCED || store.get("motion", "on") === "off";
+  const deps = new Map();     // hub code -> [{ hub, d, fn, min, al }]
+  let boardHub = "LHR", boardTimer = null, boardLocked = false, lastBoardKeys = new Set();
+
+  function hubNow(code) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", { timeZone: HUB_TZ[code], hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+      const g = (t) => +parts.find((p) => p.type === t).value;
+      return g("hour") * 60 + g("minute");
+    } catch (e) { return null; }
+  }
+  // minutes until a takeoff at local minute `min`; negative = left in the last few minutes
+  function dueIn(code, min) {
+    const now = hubNow(code);
+    if (now == null) return null;
+    let d = (min - now + 1440) % 1440;
+    if (d > 1440 - 6) d -= 1440;
+    return d;
+  }
+  function upcoming(code, from, to) {
+    return (deps.get(code) || []).map((f) => ({ ...f, due: dueIn(code, f.min) }))
+      .filter((f) => f.due != null && f.due >= from && f.due <= to)
+      .sort((x, y) => x.due - y.due || x.fn.localeCompare(y.fn));
+  }
+  const dueText = (m) => (m <= 5 ? T("dueNow") : T("dueIn", m));
+
+  function initLive() {
+    // header numbers
+    const nRoutes = ROUTES.reduce((n, l) => n + l.length, 0);
+    $("livecount").innerHTML = [[A.length, "airports"], [AL.length, "airlines"], [nRoutes, "routes"]]
+      .map(([n, k]) => `<span><b>${I18N.n(n)}</b> ${esc(T(k)).toUpperCase()}</span>`).join("");
+
+    // map label
+    const tag = document.createElement("div");
+    tag.className = "map-tag"; tag.id = "map-tag"; tag.hidden = true;
+    tag.setAttribute("aria-hidden", "true");
+    map.getContainer().appendChild(tag);
+
+    // hub tabs on the board
+    const tabs = $("hubtabs");
+    Object.keys(HUB_TZ).filter((c) => byCode.has(c)).forEach((c) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = c; b.dataset.hub = c;
+      b.setAttribute("aria-label", `${A[byCode.get(c)][2]} (${c})`);
+      b.onclick = () => { boardLocked = true; setBoardHub(c); };
+      tabs.appendChild(b);
+    });
+    $("depboard").addEventListener("focusin", () => { boardLocked = true; });
+    $("dep-all").onclick = () => go(boardHub);
+
+    // pause / play for everything that moves (ticker, planes, board rotation)
+    const pause = $("tick-pause");
+    const syncPause = () => {
+      $("ticker").classList.toggle("paused", motionOff);
+      pause.setAttribute("aria-pressed", String(motionOff));
+      pause.setAttribute("aria-label", T(motionOff ? "playMotion" : "pauseMotion"));
+      pause.textContent = motionOff ? "▶" : "❚❚";
+    };
+    pause.onclick = () => { motionOff = !motionOff; store.set("motion", motionOff ? "off" : "on"); syncPause(); refreshPlanes(); };
+    pause.hidden = REDUCED;
+    syncPause();
+
+    // the local hour at the visitor's nearest-feeling hub: pick the hub where it's daytime and busiest
+    const hubs = Object.keys(HUB_TZ).filter((c) => byCode.has(c));
+    Promise.all(hubs.map((c) => loadDetail(c).then((res) => [c, res]))).then((list) => {
+      list.forEach(([c, res]) => {
+        if (!res) return;
+        const out = [];
+        Object.entries(res.det).forEach(([dest, rows]) => {
+          const d = byCode.get(dest);
+          if (d === undefined) return;
+          rows.forEach(([al, src, data]) => {
+            if (src !== 1) return;
+            data.forEach(([label, min, n]) => {
+              if (min < 0 || label.endsWith("*") || n < 2) return;
+              out.push({ hub: c, d, fn: label, min, al });
+            });
+          });
+        });
+        deps.set(c, out);
+      });
+      const busiest = hubs.map((c) => [c, upcoming(c, 0, 90).length]).sort((x, y) => y[1] - x[1]);
+      if (busiest.length) boardHub = busiest[0][0];
+      setBoardHub(boardHub, false);
+      buildTicker();
+      setInterval(() => { renderBoard(true); }, 30000);
+      setInterval(buildTicker, 10 * 60000);
+      boardTimer = setInterval(() => {
+        if (boardLocked || motionOff || section !== "intro" || document.hidden) return;
+        const i = hubs.indexOf(boardHub);
+        setBoardHub(hubs[(i + 1) % hubs.length], true);
+      }, 20000);
+    });
+  }
+
+  function setBoardHub(code, animate = true) {
+    boardHub = code;
+    document.querySelectorAll("#hubtabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.hub === code)));
+    lastBoardKeys = new Set();
+    renderBoard(animate);
+  }
+
+  function renderBoard(animate) {
+    if (!deps.size || !byCode.has(boardHub)) return;
+    const hub = A[byCode.get(boardHub)];
+    const now = hubNow(boardHub);
+    $("dep-clock").innerHTML = now == null ? "" : `${fmtTime(now)}<small>${esc(T("localTime", boardHub))}</small>`;
+    const rows = upcoming(boardHub, -5, 6 * 60).slice(0, 8);
+    const list = $("dep-list");
+    const keys = new Set(rows.map((f) => f.fn + f.min));
+    list.innerHTML = "";
+    rows.forEach((f) => {
+      const t = A[f.d];
+      const li = document.createElement("li");
+      if (animate && !REDUCED && !lastBoardKeys.has(f.fn + f.min)) li.className = "flip";
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "dep-row";
+      b.innerHTML = `<span class="fn">${esc(f.fn)}</span>
+        <span class="to"><span>${esc(t[2])}</span><small>${t[0]} · ${esc(AL[f.al][0])}</small></span>
+        <span class="tm">${fmtTime(f.min)}</span>
+        <span class="st${f.due <= 5 ? " now" : ""}">${esc(dueText(f.due))}</span>`;
+      b.setAttribute("aria-label", T("depAria", f.fn, hub[2], t[2], fmtTime(f.min), f.due <= 0 ? T("dueInLong", 0) : T("dueInLong", f.due)));
+      b.onclick = () => go(`route/${boardHub}/${t[0]}`);
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+    if (!rows.length) list.innerHTML = `<li class="dep-empty">${esc(T("depEmpty"))}</li>`;
+    lastBoardKeys = keys;
+    $("dep-note").textContent = T("depNote", (META.observedDays || []).length || 7);
+    $("dep-all").textContent = T("depAll", hub[2]);
+  }
+
+  function buildTicker() {
+    if (!deps.size) return;
+    let items = [];
+    for (const span of [90, 180, 360]) {
+      items = [...deps.keys()].flatMap((c) => upcoming(c, 0, span)).sort((x, y) => x.due - y.due);
+      if (items.length >= 14) break;
+    }
+    // mix the hubs so the strip isn't one airport after another
+    const byHub = new Map();
+    items.forEach((f) => { if (!byHub.has(f.hub)) byHub.set(f.hub, []); byHub.get(f.hub).push(f); });
+    const mixed = [];
+    for (let i = 0; mixed.length < 32; i++) {
+      let added = false;
+      byHub.forEach((l) => { if (l[i] && mixed.length < 32) { mixed.push(l[i]); added = true; } });
+      if (!added) break;
+    }
+    const ticker = $("ticker"), track = $("tick-track");
+    if (!mixed.length) { ticker.hidden = true; return; }
+    const html = (copy) => mixed.map((f) => {
+      const t = A[f.d];
+      const label = T("depAria", f.fn, A[byCode.get(f.hub)][2], t[2], fmtTime(f.min), T("dueInLong", Math.max(0, f.due)));
+      return `<button type="button" class="tick-item" data-r="${f.hub}/${t[0]}"${copy ? ' tabindex="-1" aria-hidden="true"' : ` aria-label="${esc(label)}"`}>
+        <b>${esc(f.fn)}</b><span class="r">${f.hub} → ${t[0]}</span><span>${fmtTime(f.min)}</span></button>`;
+    }).join("");
+    track.innerHTML = `<div class="tick-copy">${html(false)}</div><div class="tick-copy" aria-hidden="true">${html(true)}</div>`;
+    track.style.setProperty("--tick-dur", `${mixed.length * 4}s`);
+    track.querySelectorAll(".tick-item").forEach((b) => { b.onclick = () => go("route/" + b.dataset.r); });
+    ticker.hidden = false;
+  }
+
+  // ---------- the world map's busiest routes, drawn on the start screen ----------
+  let introPairs = null;
+  function drawIntroTraffic() {
+    if (!introPairs) {
+      const c = [];
+      ROUTES.forEach((list, s) => list.forEach(([d, , ...als]) => {
+        if (s < d && als.length >= 2) {
+          const km = distKm(A[s], A[d]);
+          if (km >= 1500) c.push([s, d, als.length * Math.log(km)]);
+        }
+      }));
+      // spread across the world: at most two routes per airport, so one busy country doesn't fill the map
+      const used = new Map();
+      introPairs = c.sort((x, y) => y[2] - x[2]).filter(([s, d]) => {
+        if ((used.get(s) || 0) >= 2 || (used.get(d) || 0) >= 2) return false;
+        used.set(s, (used.get(s) || 0) + 1); used.set(d, (used.get(d) || 0) + 1);
+        return true;
+      }).slice(0, 60);
+    }
+    routeLayer.clearLayers(); routeLines = new Map();
+    introPairs.forEach(([s, d]) => {
+      const line = routeLine(arc(A[s], A[d]), s, d, 0.7);
+      routeLines.set(KEY(s, d), line);
+    });
+  }
+
+  // ---------- planes ----------
+  const planeLayer = L.layerGroup().addTo(map);
+  const PLANE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5c.9 0 1.4.8 1.4 1.8V9l8.1 4.8v2.1l-8.1-2.5v4.8l2.4 1.8v1.5L12 20.5l-3.8 1v-1.5l2.4-1.8v-4.8l-8.1 2.5v-2.1L10.6 9V3.3c0-1 .5-1.8 1.4-1.8z"/></svg>';
+  let planes = [], planeRaf = 0;
+
+  function refreshPlanes() {
+    let paths = [];
+    if (routeOpen) {
+      const p = arc(A[routeOpen.s], A[routeOpen.d]);
+      paths = [p, p];
+    } else if (view && view.mode === "airport") {
+      const top = [...routeLines.keys()].map((k) => [k, (pairMap.get(k) || { als: [] }).als.length])
+        .sort((x, y) => y[1] - x[1]).slice(0, 14);
+      paths = top.map(([k]) => routeLines.get(k).getLatLngs().map((ll) => [ll.lat, ll.lng]));
+    } else if (view && view.mode === "network") {
+      paths = [...new Set(routeLines.values())].slice(0, 16).map((l) => l.getLatLngs().map((ll) => [ll.lat, ll.lng]));
+    } else if (introPairs) {
+      paths = introPairs.slice(0, 34).map(([s, d], i) => (i % 2 ? arc(A[d], A[s]) : arc(A[s], A[d])));
+    }
+    const tag = $("map-tag");
+    if (tag) {
+      const txt = !view ? T("mapTagIntro") : view.mode === "airport" && !routeOpen ? T("mapTagAirport", paths.length) : "";
+      tag.hidden = !txt;
+      tag.innerHTML = txt ? `<i></i>${esc(txt)}` : "";
+    }
+    setPlanes(paths);
+  }
+
+  function setPlanes(paths) {
+    planeLayer.clearLayers();
+    planes = [];
+    cancelAnimationFrame(planeRaf);
+    if (REDUCED || motionOff) return;
+    const now = performance.now();
+    paths.forEach((pts, i) => {
+      if (pts.length < 2) return;
+      const cum = [0];
+      for (let j = 1; j < pts.length; j++) cum.push(cum[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]));
+      const total = cum[cum.length - 1];
+      if (!total) return;
+      const dur = Math.min(32000, 7000 + total * 170);
+      const m = L.marker(pts[0], {
+        icon: L.divIcon({ className: "plane-ic", html: PLANE_SVG, iconSize: [19, 19], iconAnchor: [9.5, 9.5] }),
+        interactive: false, keyboard: false,
+      }).addTo(planeLayer);
+      // two planes on one route: start them half a trip apart
+      const offset = paths.length === 2 ? i * 0.5 : Math.random();
+      planes.push({ pts, cum, total, dur, t0: now - offset * dur, m });
+    });
+    if (planes.length) planeRaf = requestAnimationFrame(stepPlanes);
+  }
+
+  function along(p, f) {
+    const target = f * p.total;
+    let j = 1;
+    while (j < p.cum.length - 1 && p.cum[j] < target) j++;
+    const a = p.pts[j - 1], b = p.pts[j];
+    const seg = p.cum[j] - p.cum[j - 1] || 1;
+    const u = Math.min(1, Math.max(0, (target - p.cum[j - 1]) / seg));
+    return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+  }
+
+  function stepPlanes(t) {
+    planes.forEach((p) => {
+      const f = ((t - p.t0) % p.dur) / p.dur;
+      const ll = along(p, f), ahead = along(p, Math.min(1, f + 0.01));
+      p.m.setLatLng(ll);
+      const el = p.m.getElement();
+      if (!el) return;
+      const a = map.latLngToLayerPoint(ll), b = map.latLngToLayerPoint(ahead);
+      if (a.x !== b.x || a.y !== b.y) el.firstChild.style.transform = `rotate(${Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 90}deg)`;
+      // fade in after takeoff and out before landing
+      el.style.opacity = String(Math.min(1, f * 12, (1 - f) * 12));
+    });
+    planeRaf = requestAnimationFrame(stepPlanes);
+  }
 })();
