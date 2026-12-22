@@ -35,12 +35,12 @@ Site code: © 2026 Noobie500, all rights reserved (`LICENSE`). Built data in `pu
 |---|---|---|
 | Routes, carriers, scheduled flight time | [Jonty/airline-route-data](https://github.com/Jonty/airline-route-data) (scraped from FlightsFrom.com; operating carriers only, no codeshares) | weekly |
 | Flights seen, aircraft types, takeoff times | [adsb.lol](https://www.adsb.lol) ADS-B history (ODbL) | last 14 days |
-| Airline home countries | [Flyt Wingsuit](https://github.com/leonardomoreira/flyt-wingsuit) airline database (ODbL), checked against each airline's routes | weekly |
+| Airline names, home countries and call-sign codes | [Flyt Wingsuit](https://github.com/leonardomoreira/flyt-wingsuit) airline database (ODbL), checked against each airline's routes | weekly |
 | Airport time zones | airline-route-data | weekly |
 
 How flights are derived from tracking (`scripts/observed.py`):
 - Each aircraft's daily track is split into legs; a leg's ends are matched to airports (within 10 km if seen low, 60 km if first/last seen mid-climb because of patchy receiver coverage).
-- The callsign (e.g. `THA661`) gives the airline; `scripts/airline_icao_extra.json` maps regional operators to the brands they fly for (e.g. Envoy → American).
+- The callsign (e.g. `THA661`) gives the airline, using the airline database; `scripts/airline_icao_extra.json` maps regional operators to the brands they fly for (e.g. Envoy → American).
 - A flight only counts if it matches a known route for that airline, which weeds out positioning and training flights.
 - Flights airborne at midnight UTC are stitched across consecutive days.
 - Takeoff times are local to the departure airport. Gate departure is usually 10–25 minutes earlier.
@@ -48,7 +48,8 @@ How flights are derived from tracking (`scripts/observed.py`):
 Data checks done on every build (`scripts/build_data.py` prints a report):
 - **Routes:** routes with no airline are dropped; duplicate entries merged; routes faster than any airliner over long distances are dropped (the source occasionally points at the wrong airport, e.g. a Myanmar route tagged with Noosa, Australia); impossible flight times are replaced by the return flight's time or an estimate; outbound/return times that disagree wildly (usually a time-zone slip) are averaged.
 - **Countries:** one everyday name per country (the source mixes "USA" and "United States", which broke the "international only" filter).
-- **Airline countries:** shown only when an active airline's code and name both match and it flies to that country; otherwise left blank (`scripts/airline_countries.py`).
+- **Airline names:** codes are reused when an airline closes, and the route source often still shows the previous owner. If an active airline has the code and at least half of the code's routes touch its home country, its name is shown instead; unclear cases were checked by hand (`scripts/airlines.py`, `scripts/airline_fixes.json`). The build prints every corrected name.
+- **Airline countries:** shown only when the airline is identified as above and flies to that country; otherwise left blank.
 - **Aircraft:** light aircraft, helicopters and business jets are ignored; an aircraft type is dropped if the route is beyond its range or it was a one-off mis-tag (e.g. a single Dash 8 sighting on a 787 route); one-day flights numbered 5000+ (charters, positioning) are skipped.
 - Flights whose radio call sign isn't a flight number (e.g. `RYR8HG`) are shown as call signs.
 - Takeoff times were spot-checked against published timetables (SQ 308, TG 916, TG 102): they match actual takeoff, 20–40 min after the timetable departure.
@@ -58,12 +59,11 @@ Limits: coverage depends on volunteer receivers, so some regions (parts of Afric
 ## Building the data
 
 ```bash
-mkdir -p data-src/openflights
+mkdir -p data-src/observed
 curl -sSfLo data-src/airline_routes.json https://raw.githubusercontent.com/Jonty/airline-route-data/main/airline_routes.json
-curl -sSfLo data-src/openflights/airlines.dat https://raw.githubusercontent.com/jpatokal/openflights/master/data/airlines.dat
-curl -sSfLo data-src/airlines.csv https://raw.githubusercontent.com/leonardomoreira/flyt-wingsuit/main/data/airlines.csv
+curl -sSfLo data-src/observed/airlines.csv https://raw.githubusercontent.com/leonardomoreira/flyt-wingsuit/main/data/airlines.csv
 scripts/fetch_observed.sh data-src/airline_routes.json data-src/observed 7   # ~4 GB per day, streamed
-python3 scripts/build_data.py data-src/airline_routes.json data-src/observed data-src/openflights data-src/airlines.csv public/data
+python3 scripts/build_data.py data-src/airline_routes.json data-src/observed data-src/observed/airlines.csv public/data
 ```
 
 The world map only needs rebuilding if you change it:

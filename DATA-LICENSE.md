@@ -1,7 +1,7 @@
 # Data licence
 
 The files in `public/data/` (except `world.json`) are a database built from
-the sources below. Because three of them are licensed under the
+the sources below. Because two of them are licensed under the
 [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/),
 which is "share-alike", this database is made available under the **ODbL 1.0** as well.
 You may copy and reuse it under that licence's terms, crediting the sources below.
@@ -9,8 +9,7 @@ You may copy and reuse it under that licence's terms, crediting the sources belo
 | Source | What it contributes | Licence |
 |---|---|---|
 | [adsb.lol](https://www.adsb.lol) ADS-B history | Flights seen, aircraft types, takeoff times | ODbL 1.0 |
-| [OpenFlights](https://openflights.org/data) | Airline call-sign codes | ODbL 1.0 |
-| [Flyt Wingsuit](https://github.com/leonardomoreira/flyt-wingsuit) airline database (compiled from Wikidata, Wikipedia, OpenFlights and IVAO) | Airline home countries | ODbL 1.0 |
+| [Flyt Wingsuit](https://github.com/leonardomoreira/flyt-wingsuit) airline database (compiled from Wikidata, Wikipedia, OpenFlights and IVAO) | Airline names, home countries and call-sign codes | ODbL 1.0 |
 | [Jonty/airline-route-data](https://github.com/Jonty/airline-route-data) | Routes, operating airlines, scheduled flight times (compiled from FlightsFrom.com) | No licence stated by the publisher |
 | [Natural Earth](https://www.naturalearthdata.com) (`world.json`) | Country shapes for the map | Public domain |
 

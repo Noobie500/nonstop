@@ -1,5 +1,5 @@
 {
-  "_comment": "ICAO callsign prefix -> IATA codes the flight may be listed under: operator first, then the brand(s) it flies for. Fills gaps in OpenFlights' 2014 airline list (new airlines, regional operators).",
+  "_comment": "ICAO callsign prefix -> IATA codes the flight may be listed under: operator first, then the brand(s) it flies for. Used before the airline database's own codes, as it also knows which brands regional operators fly for.",
   "AAL": ["AA"], "ENY": ["MQ", "AA"], "JIA": ["OH", "AA"], "PDT": ["PT", "AA"],
   "DAL": ["DL"], "EDV": ["9E", "DL"],
   "UAL": ["UA"], "ASH": ["YV", "UA"], "GJS": ["G7", "UA"], "UCA": ["C5", "UA"], "AWI": ["ZW", "UA", "AA"],

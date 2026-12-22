@@ -37,20 +37,20 @@ jobs:
 
       - name: Download route data
         run: |
-          mkdir -p data-src/openflights
+          mkdir -p data-src/observed
           curl -sSfL -o data-src/airline_routes.json \
             https://raw.githubusercontent.com/Jonty/airline-route-data/main/airline_routes.json
-          curl -sSfL -o data-src/openflights/airlines.dat \
-            https://raw.githubusercontent.com/jpatokal/openflights/master/data/airlines.dat
-          # airline home countries (if this download fails, the build keeps last week's)
-          curl -sSfL -o data-src/airlines.csv \
-            https://raw.githubusercontent.com/leonardomoreira/flyt-wingsuit/main/data/airlines.csv || rm -f data-src/airlines.csv
+          # airline names, countries and call signs; kept in the cached folder so a failed download falls back to last week's copy
+          curl -sSfL -o data-src/airlines.new \
+            https://raw.githubusercontent.com/leonardomoreira/flyt-wingsuit/main/data/airlines.csv \
+            && mv data-src/airlines.new data-src/observed/airlines.csv \
+            || test -s data-src/observed/airlines.csv
 
       - name: Process flight tracking (adsb.lol)
         run: scripts/fetch_observed.sh data-src/airline_routes.json data-src/observed "${{ github.event.inputs.days || '14' }}"
 
       - name: Build site data
-        run: python3 -I scripts/build_data.py data-src/airline_routes.json data-src/observed data-src/openflights data-src/airlines.csv public/data
+        run: python3 -I scripts/build_data.py data-src/airline_routes.json data-src/observed data-src/observed/airlines.csv public/data
 
       - name: Commit if changed
         run: |
