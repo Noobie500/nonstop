@@ -18,7 +18,7 @@
   <link rel="preload" href="vendor/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="vendor/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body data-view="list" data-section="intro">
   <a class="skip" href="#q" data-i18n="skip">Skip to search</a>
@@ -38,6 +38,11 @@
             <legend><span lang="en">Language</span> · <span lang="pl">Język</span></legend>
             <label><input type="radio" name="lang" value="en"> <span lang="en">English</span></label>
             <label><input type="radio" name="lang" value="pl"> <span lang="pl">Polski</span></label>
+          </fieldset>
+          <fieldset>
+            <legend data-i18n="airportPage">Airport page</legend>
+            <label><input type="radio" name="layout" value="departures"> <span data-i18n="depFirst">Departures first</span></label>
+            <label><input type="radio" name="layout" value="destinations"> <span data-i18n="destFirst">Destinations first</span></label>
           </fieldset>
           <fieldset>
             <legend data-i18n="distances">Distances</legend>
@@ -194,7 +199,7 @@
       <div class="foot-row">
         <details class="about">
           <summary data-i18n="aboutData">About the data</summary>
-          <p data-i18n-html="about1"><b>Routes</b> come from <a href="https://github.com/Jonty/airline-route-data" target="_blank" rel="noopener">airline-route-data<span class="sr"> (opens in a new tab)</span></a>, which lists the airlines that operate each route (codeshares are left out).</p>
+          <p data-i18n-html="about1"><b>Routes</b> come from <a href="https://github.com/Jonty/airline-route-data" target="_blank" rel="noopener">airline-route-data<span class="sr"> (opens in a new tab)</span></a>, which lists the airlines that operate each route (codeshares are left out). Airline countries: <a href="https://github.com/leonardomoreira/flyt-wingsuit" target="_blank" rel="noopener">Flyt Wingsuit<span class="sr"> (opens in a new tab)</span></a> (ODbL).</p>
           <p data-i18n-html="about2"><b>Flights, takeoff times and aircraft</b> come from planes tracked by volunteer radio receivers in the last 2 weeks, via <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol<span class="sr"> (opens in a new tab)</span></a> (ODbL). Some regions have few receivers, so some routes show no flights. Routes are only shown with flights we actually saw: no old or guessed records.</p>
           <p data-i18n="about3">We count visits and clicks anonymously with Vercel Web Analytics (no cookies, nothing that identifies you).</p>
           <p data-i18n-html="about4">Always check the airline or a booking site before you travel. Map: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth<span class="sr"> (opens in a new tab)</span></a>.</p>
@@ -219,7 +224,7 @@
   <script src="va-init.js"></script>
   <script defer src="/_vercel/insights/script.js"></script>
   <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-  <script src="i18n.js?v=17"></script>
-  <script src="app.js?v=17"></script>
+  <script src="i18n.js?v=18"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>

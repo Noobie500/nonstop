@@ -3,7 +3,7 @@
   const HUBS = ["BKK", "SIN", "DXB", "LHR", "FRA", "IST", "ATL", "LAX", "SYD", "HND"];
   const AIRLINE_PICKS = ["TG", "SQ", "EK", "QF", "LH", "FR", "WN", "AK"];
   const AIRCRAFT_PICKS = ["Airbus A380", "Boeing 747", "Boeing 787 Dreamliner", "Airbus A350", "Airbus A220", "COMAC C919"];
-  const VER = 17;
+  const VER = 18;
   const R = 6371;
   const COPIES = [-360, 0, 360];
   const KEY = (s, d) => s * 10000 + d;
@@ -29,6 +29,15 @@
   const guess12h = /^en-(US|CA|AU|NZ|PH|IN)$/i.test(navigator.language || "");
   let UNITS = store.get("units", guessMiles ? "mi" : "km");
   let CLOCK = store.get("clock", guess12h ? "12" : "24");
+  // airport page order: the departure board first (default), or the destination list first
+  let LAYOUT = store.get("layout", "departures");
+  const destFirst = () => LAYOUT === "destinations";
+  function applyLayout() {
+    const extras = [$("s-dest").closest(".stats"), $("depboard")];
+    if (destFirst()) $("detail").append(...extras);   // the list's own heading already counts destinations and countries
+    else $("dest-q").closest(".field").before(...extras);
+  }
+  applyLayout();
   const fmtDist = (km) => UNITS === "mi" ? `${I18N.n(Math.round(km * 0.621371))} mi` : `${I18N.n(Math.round(km))} km`;
   const fmtTime = (m) => {
     const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, "0");
@@ -472,7 +481,7 @@
     const acSel = $("ac-filter");
     acSel.innerHTML = `<option value="">${T("loading")}</option>`;
     acSel.disabled = true;
-    $("filters").open = !isMobile() || airline != null || family != null;
+    $("filters").open = (!isMobile() && !destFirst()) || airline != null || family != null;
 
     showSection("detail", focus);
     renderAirport(fly);
@@ -930,6 +939,13 @@
   document.querySelectorAll('input[name="clock"]').forEach((r) => {
     r.checked = r.value === CLOCK;
     r.addEventListener("change", () => { CLOCK = r.value; store.set("clock", CLOCK); rerender(); });
+  });
+  document.querySelectorAll('input[name="layout"]').forEach((r) => {
+    r.checked = r.value === LAYOUT;
+    r.addEventListener("change", () => {
+      LAYOUT = r.value; store.set("layout", LAYOUT); applyLayout();
+      if (view && view.mode === "airport") $("filters").open = (!isMobile() && !destFirst()) || activeFilters() > 0;
+    });
   });
   document.querySelectorAll('input[name="lang"]').forEach((r) => {
     r.checked = r.value === I18N.lang;

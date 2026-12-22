@@ -4,10 +4,11 @@
      Operating carriers only, so no codeshares.
   2. Flights actually seen (flight numbers, aircraft, takeoff times): adsb.lol ADS-B history
      (ODbL), pre-processed per day by scripts/observed.py into <observed_dir>/*.json.
+  3. Home country of each airline: Flyt Wingsuit airline database (see scripts/airline_countries.py).
   (Routes not seen in tracking are marked as such; the old 2014 OpenFlights fallback was removed.)
 
 Usage:
-  python3 scripts/build_data.py <airline_routes.json> <observed_dir> <openflights_dir> <out_dir>
+  python3 scripts/build_data.py <airline_routes.json> <observed_dir> <openflights_dir> <airlines.csv> <out_dir>
 
 Writes:
   out/network.json        airports, airlines and the route list (loaded on page start)
@@ -18,27 +19,15 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-routes_path, obs_dir, of_dir, out = sys.argv[1:5]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the weekly job runs python3 -I, which leaves this out
+from airline_countries import airline_countries, country, names_by_code
+
+routes_path, obs_dir, of_dir, airlines_csv, out = sys.argv[1:6]
 N = lambda v: None if v in ("\\N", "", "-", "N/A") else v
 
 # ---------- 1. routes ----------
 R = json.load(open(routes_path, encoding="utf-8"))
 ap_ok = {k: a for k, a in R.items() if a.get("latitude") and a.get("longitude") and a.get("iata")}
-
-# One everyday name per country (the source mixes "USA"/"United States", official long forms, etc.)
-COUNTRY = {
-    "USA": "United States", "Macau SAR": "Macau", "Macao": "Macau", "Hong Kong SAR": "Hong Kong",
-    "Lao People's Democratic Republic": "Laos", "Democratic People's Republic of Korea": "North Korea",
-    "Republic of Korea": "South Korea", "Republic of Moldova": "Moldova", "Republic of Serbia": "Serbia",
-    "Republic of Yemen": "Yemen", "Syrian Arab Republic": "Syria", "Viet Nam": "Vietnam",
-    "The Democratic Republic of The Congo": "DR Congo", "Congo": "Republic of the Congo",
-    "United Republic of Tanzania": "Tanzania", "Brunei Darussalam": "Brunei", "East Timor": "Timor-Leste",
-    "Svalbard & Jan Mayen Island": "Svalbard", "Wallis and Futuna Islands": "Wallis and Futuna",
-    "Cote d'Ivoire": "Côte d'Ivoire", "Reunion": "Réunion", "Aland": "Åland", "Saint Barthelemy": "Saint Barthélemy",
-    "Turkiye": "Türkiye", "St. Helena": "Saint Helena", "St. Pierre and Miquelon": "Saint Pierre and Miquelon",
-    "St. Kitts and Nevis": "Saint Kitts and Nevis", "Czech Republic": "Czechia",
-}
-country = lambda a: COUNTRY.get(a.get("country") or "", a.get("country") or "")
 
 def gc_km(a, b):
     import math
@@ -84,25 +73,12 @@ for (s_, d_), e in CR.items():
         e["min"] = back["min"] = round((e["min"] + back["min"]) / 2 / 5) * 5
         clean_log["evened out: outbound/return times far apart"] += 1
 
-# ---------- OpenFlights: airline ICAO -> IATA, country; 2014 aircraft ----------
-icao2iata, iata_country = {}, {}
+# ---------- OpenFlights: airline ICAO -> IATA (matches radio call signs to airlines) ----------
+icao2iata = {}
 for r in csv.reader(open(os.path.join(of_dir, "airlines.dat"), encoding="utf-8")):
     iata, icao, active = N(r[3]), N(r[4]), r[7] == "Y"
-    if iata and len(iata) == 2:
-        if active or iata not in iata_country:
-            iata_country[iata] = N(r[6]) or ""
     if iata and icao and len(icao) == 3 and (active or icao not in icao2iata):
         icao2iata[icao] = iata
-of_airline_iata = {r[0]: N(r[3]) for r in csv.reader(open(os.path.join(of_dir, "airlines.dat"), encoding="utf-8"))}
-of_planes = {}
-for r in csv.reader(open(os.path.join(of_dir, "planes.dat"), encoding="utf-8")):
-    if N(r[1]): of_planes[r[1]] = r[0]
-of2014 = defaultdict(set)  # (src, dst, airline IATA) -> plane names
-for r in csv.reader(open(os.path.join(of_dir, "routes.dat"), encoding="utf-8")):
-    if len(r) < 9 or r[7] != "0" or r[6] == "Y": continue
-    al = of_airline_iata.get(r[1]) or r[0]
-    for p in r[8].split():
-        if p in of_planes: of2014[(r[2], r[4], al)].add(of_planes[p])
 
 # ---------- 2. observed flights ----------
 def pretty_type(desc, code):
@@ -267,6 +243,15 @@ for a in ap_ok.values():
 al_names = {k: v for k, v in al_names.items() if any(k in e["als"] for e in CR.values())}
 al_list = sorted(al_names, key=lambda k: al_names[k])
 al_idx = {k: i for i, k in enumerate(al_list)}
+touched = defaultdict(set)  # airline -> countries on its routes
+for (s, d), e in CR.items():
+    for a in e["als"]: touched[a] |= {country(ap_ok[s]), country(ap_ok[d])}
+if os.path.exists(airlines_csv):
+    al_country = airline_countries(airlines_csv, al_names, touched, names_by_code(R.values()))
+else:
+    print("airline database missing: keeping last week's airline countries")
+    last = {a[1]: a[2] for a in json.load(open(os.path.join(out, "network.json"), encoding="utf-8"))["airlines"]}
+    al_country = {k: last.get(k, "") for k in al_list}
 type_names, type_idx = [], {}
 def tix(name):
     if name not in type_idx:
@@ -325,7 +310,7 @@ json.dump({
     "meta": meta,
     "airports": [[a, ap_ok[a]["name"], ap_ok[a].get("city_name") or "", country(ap_ok[a]),
                   round(float(ap_ok[a]["latitude"]), 4), round(float(ap_ok[a]["longitude"]), 4)] for a in used],
-    "airlines": [[al_names[k], k, iata_country.get(k, "")] for k in al_list],
+    "airlines": [[al_names[k], k, al_country[k]] for k in al_list],
     "routes": routes,
 }, open(os.path.join(out, "network.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 for s, det in details.items():
@@ -345,6 +330,7 @@ print("route cleaning:", dict(clean_log))
 print("  dropped (wrong airport in source):", dropped_routes)
 print("aircraft observations removed:", dict(stats_t))
 print("aircraft families:", ", ".join(f"{f} ({len(fam_pairs[f])})" for f in fams))
+print(f"airline countries: {sum(map(bool, al_country.values()))} of {len(al_list)} known, the rest left blank")
 print(f"{len(used)} airports, {len(al_list)} airlines, {stats['routes']} routes; "
       f"{stats['routes_observed']} routes with flights seen over {len(days)} day(s); airline-routes: "
       f"{stats['airline_routes_observed']} seen, {stats['airline_routes_none']} no aircraft data")

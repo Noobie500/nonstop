@@ -40,16 +40,17 @@ jobs:
           mkdir -p data-src/openflights
           curl -sSfL -o data-src/airline_routes.json \
             https://raw.githubusercontent.com/Jonty/airline-route-data/main/airline_routes.json
-          for f in airports routes airlines planes; do
-            curl -sSfL -o data-src/openflights/$f.dat \
-              https://raw.githubusercontent.com/jpatokal/openflights/master/data/$f.dat
-          done
+          curl -sSfL -o data-src/openflights/airlines.dat \
+            https://raw.githubusercontent.com/jpatokal/openflights/master/data/airlines.dat
+          # airline home countries (if this download fails, the build keeps last week's)
+          curl -sSfL -o data-src/airlines.csv \
+            https://raw.githubusercontent.com/leonardomoreira/flyt-wingsuit/main/data/airlines.csv || rm -f data-src/airlines.csv
 
       - name: Process flight tracking (adsb.lol)
         run: scripts/fetch_observed.sh data-src/airline_routes.json data-src/observed "${{ github.event.inputs.days || '14' }}"
 
       - name: Build site data
-        run: python3 -I scripts/build_data.py data-src/airline_routes.json data-src/observed data-src/openflights public/data
+        run: python3 -I scripts/build_data.py data-src/airline_routes.json data-src/observed data-src/openflights data-src/airlines.csv public/data
 
       - name: Commit if changed
         run: |

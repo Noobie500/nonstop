@@ -35,6 +35,7 @@ Site code: © 2026 Noobie500, all rights reserved (`LICENSE`). Built data in `pu
 |---|---|---|
 | Routes, carriers, scheduled flight time | [Jonty/airline-route-data](https://github.com/Jonty/airline-route-data) (scraped from FlightsFrom.com; operating carriers only, no codeshares) | weekly |
 | Flights seen, aircraft types, takeoff times | [adsb.lol](https://www.adsb.lol) ADS-B history (ODbL) | last 14 days |
+| Airline home countries | [Flyt Wingsuit](https://github.com/leonardomoreira/flyt-wingsuit) airline database (ODbL), checked against each airline's routes | weekly |
 | Airport time zones | airline-route-data | weekly |
 
 How flights are derived from tracking (`scripts/observed.py`):
@@ -47,6 +48,7 @@ How flights are derived from tracking (`scripts/observed.py`):
 Data checks done on every build (`scripts/build_data.py` prints a report):
 - **Routes:** routes with no airline are dropped; duplicate entries merged; routes faster than any airliner over long distances are dropped (the source occasionally points at the wrong airport, e.g. a Myanmar route tagged with Noosa, Australia); impossible flight times are replaced by the return flight's time or an estimate; outbound/return times that disagree wildly (usually a time-zone slip) are averaged.
 - **Countries:** one everyday name per country (the source mixes "USA" and "United States", which broke the "international only" filter).
+- **Airline countries:** shown only when an active airline's code and name both match and it flies to that country; otherwise left blank (`scripts/airline_countries.py`).
 - **Aircraft:** light aircraft, helicopters and business jets are ignored; an aircraft type is dropped if the route is beyond its range or it was a one-off mis-tag (e.g. a single Dash 8 sighting on a 787 route); one-day flights numbered 5000+ (charters, positioning) are skipped.
 - Flights whose radio call sign isn't a flight number (e.g. `RYR8HG`) are shown as call signs.
 - Takeoff times were spot-checked against published timetables (SQ 308, TG 916, TG 102): they match actual takeoff, 20–40 min after the timetable departure.
@@ -58,11 +60,10 @@ Limits: coverage depends on volunteer receivers, so some regions (parts of Afric
 ```bash
 mkdir -p data-src/openflights
 curl -sSfLo data-src/airline_routes.json https://raw.githubusercontent.com/Jonty/airline-route-data/main/airline_routes.json
-for f in airports routes airlines planes; do
-  curl -sSfLo data-src/openflights/$f.dat https://raw.githubusercontent.com/jpatokal/openflights/master/data/$f.dat
-done
+curl -sSfLo data-src/openflights/airlines.dat https://raw.githubusercontent.com/jpatokal/openflights/master/data/airlines.dat
+curl -sSfLo data-src/airlines.csv https://raw.githubusercontent.com/leonardomoreira/flyt-wingsuit/main/data/airlines.csv
 scripts/fetch_observed.sh data-src/airline_routes.json data-src/observed 7   # ~4 GB per day, streamed
-python3 scripts/build_data.py data-src/airline_routes.json data-src/observed data-src/openflights public/data
+python3 scripts/build_data.py data-src/airline_routes.json data-src/observed data-src/openflights data-src/airlines.csv public/data
 ```
 
 The world map only needs rebuilding if you change it:
