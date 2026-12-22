@@ -496,7 +496,7 @@ input[type=text]:hover, select:hover { border-color: #B5AB96; }
 #suggest .kind.ac { background: var(--line); color: var(--graphite); }
 
 /* ---------- headings ---------- */
-#content h2, .board-head h2 { font-family: var(--display); font-weight: 800; font-stretch: 112%; text-transform: uppercase; letter-spacing: -.005em; }
+#content h2, .board-head h3 { font-family: var(--display); font-weight: 800; font-stretch: 112%; text-transform: uppercase; letter-spacing: -.005em; }
 .origin h2 { font-size: 1.35rem; line-height: 1.1; }
 .r-head h2 { font-size: 1.35rem; line-height: 1.12; }
 #intro h3, #route h3 {
@@ -507,7 +507,7 @@ input[type=text]:hover, select:hover { border-color: #B5AB96; }
 /* ---------- departure board (start screen) ---------- */
 .depboard { display: grid; gap: 0; }
 .board-head { display: flex; align-items: flex-end; justify-content: space-between; gap: .75rem; padding-bottom: .5rem; border-bottom: 2px solid var(--graphite); }
-.board-head h2 { font-size: 1.5rem; line-height: 1; }
+.board-head h3 { margin: 0; font-size: 1.15rem; line-height: 1; }
 .board-head .clock { flex: none; font: 700 1.05rem var(--mono); color: var(--text); text-align: right; white-space: nowrap; }
 .board-head .clock small { display: block; font: 500 .68rem var(--mono); color: var(--muted); letter-spacing: .04em; }
 .hubtabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin: .55rem 0 .35rem; background: var(--line); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
@@ -630,3 +630,4 @@ footer a { color: var(--accent); }
   .livecount { padding: 0 1rem .55rem; gap: .6rem; font-size: .66rem; flex-wrap: wrap; }
   .livecount span + span::before { margin-right: .6rem; }
 }
+.depboard .note { font-size: .76rem; color: var(--muted); margin-top: .35rem; }

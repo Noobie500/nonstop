@@ -18,7 +18,7 @@
   <link rel="preload" href="vendor/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="vendor/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body data-view="list" data-section="intro">
   <a class="skip" href="#q" data-i18n="skip">Skip to search</a>
@@ -75,19 +75,7 @@
     <main id="content">
       <!-- start screen -->
       <section id="intro" aria-labelledby="intro-h">
-        <div class="depboard" id="depboard">
-          <div class="board-head">
-            <h2 id="intro-h" tabindex="-1" data-i18n="departingNow">Departing now</h2>
-            <p class="clock" id="dep-clock" aria-hidden="true"></p>
-          </div>
-          <div class="hubtabs" id="hubtabs" role="group" aria-label="Departure board airport" data-i18n-attr="aria-label:boardAirport"></div>
-          <div class="dep-cols" aria-hidden="true"><span data-i18n="thFlight">Flight</span><span data-i18n="colTo">To</span><span data-i18n="colTime">Time</span><span data-i18n="colStatus">Status</span></div>
-          <ul class="dep-list" id="dep-list" aria-live="off"></ul>
-          <div class="board-foot">
-            <p class="note" id="dep-note"></p>
-            <button type="button" class="btn link" id="dep-all"></button>
-          </div>
-        </div>
+        <h2 id="intro-h" tabindex="-1" class="sr" data-i18n="getStarted">Get started</h2>
         <h3 data-i18n="popularAirports">Popular airports</h3>
         <div class="chips" id="hubs"></div>
         <h3 data-i18n="airlines">Airlines</h3>
@@ -115,6 +103,16 @@
           <div><dt data-i18n="countries">Countries</dt><dd id="s-countries">0</dd></div>
           <div><dt data-i18n="farthest">Farthest</dt><dd id="s-far">0</dd></div>
         </dl>
+
+        <div class="depboard" id="depboard" hidden>
+          <div class="board-head">
+            <h3 data-i18n="departingNow">Departing now</h3>
+            <p class="clock" id="dep-clock" aria-hidden="true"></p>
+          </div>
+          <div class="dep-cols" aria-hidden="true"><span data-i18n="thFlight">Flight</span><span data-i18n="colTo">To</span><span data-i18n="colTime">Time</span><span data-i18n="colStatus">Due</span></div>
+          <ul class="dep-list" id="dep-list"></ul>
+          <p class="note" id="dep-note"></p>
+        </div>
 
         <div class="field">
           <label for="dest-q" class="field-label" data-i18n="findDest">Find a destination</label>
@@ -221,7 +219,7 @@
   <script src="va-init.js"></script>
   <script defer src="/_vercel/insights/script.js"></script>
   <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-  <script src="i18n.js?v=16"></script>
-  <script src="app.js?v=16"></script>
+  <script src="i18n.js?v=17"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
