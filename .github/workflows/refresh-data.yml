@@ -32,8 +32,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: data-src/observed
-          key: observed-${{ github.run_id }}
-          restore-keys: observed-
+          key: observed2-${{ github.run_id }}
+          restore-keys: observed2-
 
       - name: Download route data
         run: |

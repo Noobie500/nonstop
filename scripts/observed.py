@@ -6,8 +6,8 @@ turns each aircraft track into flight legs, and writes one JSON file:
   curl -sL .../X.tar.aa .../X.tar.ab | python3 scripts/observed.py airports.json out/2026-11-06.json
 
 Output:
-  legs:  [dep_candidates, arr_candidates, callsign, icao_type, takeoff_unix]
-  tails: flights still airborne at the end of the UTC day:   [hex, callsign, type, dep_candidates, takeoff_unix]
+  legs:  [dep_candidates, arr_candidates, callsign, icao_type, takeoff_unix, registration]
+  tails: flights still airborne at the end of the UTC day:   [hex, callsign, type, dep_candidates, takeoff_unix, registration]
   heads: flights already airborne at the start of the UTC day: [hex, callsign, arr_candidates]
   types: ICAO type -> readsb description
 
@@ -88,7 +88,7 @@ def legs_from(raw):
             d = json.loads(raw)
     except Exception:
         return [], [], [], None
-    t, hexid = d.get("t"), str(d.get("icao", ""))
+    t, hexid, reg = d.get("t"), str(d.get("icao", "")), d.get("r") or ""
     tr = d.get("trace") or []
     if not t or len(tr) < 10 or hexid.startswith("~"):
         return [], [], [], None
@@ -118,9 +118,9 @@ def legs_from(raw):
         cut_end = s[-1][0] > 86400 - EDGE_S and not arr
         if dep and arr:
             if s[-1][0] - s[0][0] >= 15 * 60:
-                legs.append([dep, arr, cs, t, int(base + takeoff_time(s))])
+                legs.append([dep, arr, cs, t, int(base + takeoff_time(s)), reg])
         elif dep and cut_end:
-            tails.append([hexid, cs, t, dep, int(base + takeoff_time(s))])
+            tails.append([hexid, cs, t, dep, int(base + takeoff_time(s)), reg])
         elif arr and cut_start:
             heads.append([hexid, cs, arr])
     return legs, tails, heads, (t, d.get("desc") or "")

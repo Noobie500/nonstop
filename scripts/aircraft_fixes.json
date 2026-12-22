@@ -1,0 +1,29 @@
+{
+  "_about": "Hand-checked rules that keep cargo flights and out-of-date aircraft types out of the passenger data. The tracking source gives cargo versions the same type code as the passenger version, and its aircraft register sometimes still holds the previous plane that had a registration.",
+
+  "_cargo_numbers": "Call-sign prefix -> flight numbers that airline uses for cargo flights: [first, last] of each block.",
+  "cargo_numbers": {
+    "ACA": [[7000, 7399]], "AFR": [[6700, 6799]], "ANA": [[8400, 8599]], "ASA": [[7000, 7199], [2600, 2799]],
+    "AXM": [[9000, 9199]], "CAL": [[5000, 6999]], "CPA": [[2000, 3399]], "ELY": [[800, 899]],
+    "ETD": [[9600, 9999]], "ETH": [[3000, 3999]], "EVA": [[6000, 6999]], "IGO": [[9000, 9399]],
+    "JAL": [[6700, 6799]], "MAS": [[6000, 6999]], "QFA": [[7000, 7999]], "QTR": [[8000, 8999]],
+    "SCX": [[3000, 3099]], "SIA": [[7000, 7999]], "SJO": [[400, 499]], "THY": [[6000, 6999]],
+    "UAE": [[9000, 9999]]
+  },
+
+  "_passenger_versions": "Type codes that are now nearly always cargo planes -> the airlines (IATA) that still carry passengers on them, with a pattern for the registrations of those planes. Any other flight on these types is left out.",
+  "passenger_versions": {
+    "B77L": {"AC": "", "AI": "", "PK": "", "T5": "", "EK": "A6-EW[A-J]", "ET": "ET-AN[N-R]", "QR": "A7-BB"},
+    "B744": {"LH": "", "FV": "", "W5": "", "IA": ""},
+    "B748": {"LH": "", "CA": "", "KE": "HL76(3[0-8]|4)"},
+    "MD11": {}, "B742": {}, "B743": {"W5": ""},
+    "A306": {"W5": "", "IR": "", "QB": ""}, "A30B": {"W5": "", "IR": ""}, "A310": {"W5": ""}
+  },
+
+  "_not_in_fleet": "Type codes that are wrong for these airlines (IATA), or for all of them (*). The flight is kept, without an aircraft type.",
+  "not_in_fleet": {
+    "A319": ["W4", "W6"], "A339": ["EK"], "A359": ["KU"], "AT76": ["JX"], "B37M": ["UA", "WS"], "B733": ["VZ"],
+    "B738": ["AC", "PD", "RV"], "B773": ["JX"], "CRJX": ["W4"], "DH8C": ["B7", "BR"], "E295": ["TR"],
+    "AN12": ["*"], "AS50": ["*"], "CVLP": ["*"]
+  }
+}

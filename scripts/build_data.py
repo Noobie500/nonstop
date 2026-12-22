@@ -20,7 +20,8 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the weekly job runs python3 -I, which leaves this out
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # the weekly job runs python3 -I, which leaves this out
 from airlines import callsign_codes, country, load_database, names_and_countries, names_by_code
 
 routes_path, obs_dir, airlines_csv, out = sys.argv[1:5]
@@ -49,6 +50,22 @@ for s_, a_ in ap_ok.items():
         e["als"] |= als_
         m_ = int(r.get("min") or 0)
         if m_ and (not e["min"] or m_ < e["min"]): e["min"] = m_
+# Hand-checked corrections (see scripts/route_fixes.json)
+RF = json.load(open(os.path.join(HERE, "route_fixes.json"), encoding="utf-8"))
+if datetime.now(timezone.utc).strftime("%Y-%m-%d") <= RF["valid_until"]:
+    for al, a, b in RF["missing"]:
+        for pair in ((a, b), (b, a)):
+            if a not in ap_ok or b not in ap_ok: continue
+            e = CR.setdefault(pair, {"min": 0, "als": set()})
+            clean_log["hand-checked: airline added to a route"] += al not in e["als"]
+            e["als"].add(al)
+    for al, a, b in RF["ended"]:
+        for pair in ((a, b), (b, a)):
+            if al not in CR.get(pair, {"als": ()})["als"]: continue
+            CR[pair]["als"].remove(al); clean_log["hand-checked: ended service removed"] += 1
+            if not CR[pair]["als"]: del CR[pair]
+else:
+    print("route_fixes.json has expired and is ignored: its corrections need a new check")
 speed = lambda k, m: k / (m / 60) if m else None
 plausible = lambda k, m: bool(m) and m <= 120 + k / 2 and (k < 50 or (speed(k, m) <= 1000 and (speed(k, m) >= 100 or k < 300)))  # short hops are mostly taxiing
 dropped_routes = []
@@ -128,22 +145,46 @@ icao_map, shared = callsign_codes(airline_db)
 carriers_of = {k: e["als"] for k, e in CR.items()}
 label_iata = {}  # callsign -> IATA used for its flight-number label
 
-def resolve(deps, arrs, cs):
-    """Pick the (dep, arr, airline) that is a known route flown by an airline this callsign maps to.
+def known_route(deps, arrs, cs):
+    """(dep, arr, airlines this callsign may fly it for), or None if no known route fits.
     If nearby airports make it ambiguous (e.g. SYD vs WSI, both served by the airline), skip the flight."""
-    cands = icao_map.get(cs[:3])
-    if not cands: return None
+    cands = icao_map.get(cs[:3], ())
     hits = []
     for dep in deps:
         for arr in arrs:
-            if dep == arr: continue
-            cars = carriers_of.get((dep, arr))
-            if not cars: continue
-            al = next((a for a in cands if a in cars), None)
-            if al: hits.append((dep, arr, al))
-    if len({(h[0], h[1]) for h in hits}) != 1: return None
-    dep, arr, al = hits[0]
-    return dep, arr, al, al if cs[:3] in shared else cands[0]
+            als = [a for a in cands if dep != arr and a in carriers_of.get((dep, arr), ())]
+            if als: hits.append((dep, arr, als))
+    return hits[0] if len(hits) == 1 else None
+
+# Regional operators that fly for several big airlines (e.g. SkyWest) number their flights in blocks, one airline
+# per block. The blocks are read from the routes that only one of those airlines serves, so they stay current.
+MULTI_BRAND = {k for k, v in icao_map.items() if len(v) > 2 and k not in shared}
+brand_refs = defaultdict(set)  # prefix -> {(flight number, airline, route)}
+def brand_of(cs):
+    """The airline a regional flight is flown for, going by the 9 nearest known flight numbers; None if unclear."""
+    if not cs[3:].isdigit(): return None
+    n = int(cs[3:])
+    near = sorted((abs(m - n), al) for m, al, _ in brand_refs[cs[:3]] if abs(m - n) <= 60)[:9]
+    if len(near) < 5: return None
+    al, votes = Counter(al for _, al in near).most_common(1)[0]
+    return al if votes >= 0.8 * len(near) else None
+brand_cache = {}
+
+def resolve(deps, arrs, cs):
+    """Pick the (dep, arr, airline) that is a known route flown by an airline this callsign maps to."""
+    hit = known_route(deps, arrs, cs)
+    if not hit: return None
+    dep, arr, als = hit
+    al = als[0]
+    if cs[:3] in MULTI_BRAND:
+        if cs not in brand_cache: brand_cache[cs] = brand_of(cs)
+        brand = brand_cache[cs]
+        if brand not in als and (brand or len(als) > 1):
+            brand_log["left out: unclear which airline" if not brand else "left out: number belongs to another airline"] += 1
+            return None
+        al = brand or al
+    return dep, arr, al, al if cs[:3] in shared else icao_map[cs[:3]][0]
+brand_log = Counter()
 
 loaded = []
 for f in obs_files:
@@ -154,29 +195,63 @@ for f in obs_files:
 def all_legs():
     """Each day's legs, plus flights that crossed midnight UTC stitched from a day's tails to the next day's heads."""
     for i, (day, d) in enumerate(loaded):
-        for dep, arr, cs, t, ts in d["legs"]:
-            yield day, dep, arr, cs, t, ts
+        for dep, arr, cs, t, ts, reg in d["legs"]:
+            yield day, dep, arr, cs, t, ts, reg
         if i + 1 < len(loaded):
             heads = {(h[0], h[1]): h[2] for h in loaded[i + 1][1].get("heads", [])}
-            for hexid, cs, t, dep, ts in d.get("tails", []):
+            for hexid, cs, t, dep, ts, reg in d.get("tails", []):
                 arr = heads.get((hexid, cs))
-                if arr: yield day, dep, arr, cs, t, ts
+                if arr: yield day, dep, arr, cs, t, ts, reg
+
+for _, deps, arrs, cs, *_ in all_legs():
+    if cs[:3] in MULTI_BRAND and cs[3:].isdigit():
+        hit = known_route(deps, arrs, cs)
+        if hit and len(hit[2]) == 1: brand_refs[cs[:3]].add((int(cs[3:]), hit[2][0], hit[:2]))
+
+# Cargo flights and wrong aircraft types (see scripts/aircraft_fixes.json)
+FIX = json.load(open(os.path.join(HERE, "aircraft_fixes.json"), encoding="utf-8"))
+def cargo_number(cs):
+    return cs[3:].isdigit() and any(lo <= int(cs[3:]) <= hi for lo, hi in FIX["cargo_numbers"].get(cs[:3], ()))
+def cargo_type(al, t, reg):
+    """True if this plane is of a type that only carries cargo at this airline."""
+    airlines = FIX["passenger_versions"].get(t)
+    return airlines is not None and not (al in airlines and re.match(airlines[al], reg))
+def wrong_type(al, t):
+    return bool({al, "*"} & set(FIX["not_in_fleet"].get(t, ())))
 
 n_legs = n_ok = 0
-for day, deps, arrs, cs, t, ts in all_legs():
-    n_legs += 1
-    hit = resolve(deps, arrs, cs)
-    if not hit: continue
-    dep, arr, al, primary = hit
-    n_ok += 1
+cargo_log = Counter()
+cargo_seen = defaultdict(list)  # flights on cargo types, kept only if the flight also runs with a passenger plane
+def add_flight(dep, arr, al, cs, day, ts, t):
     e = seen[(dep, arr, al)][cs]
-    label_iata[cs] = primary
     e["days"].add(day)
     z = tz(dep)
     if z:
         lt = datetime.fromtimestamp(ts, timezone.utc).astimezone(z)
         e["times"].append(lt.hour * 60 + lt.minute)
     e["types"][t] += 1
+
+for day, deps, arrs, cs, t, ts, reg in all_legs():
+    n_legs += 1
+    hit = resolve(deps, arrs, cs)
+    if not hit: continue
+    dep, arr, al, primary = hit
+    if cargo_number(cs): cargo_log["cargo flight number"] += 1; continue
+    if wrong_type(al, t): cargo_log["type unknown: not in the airline's fleet"] += 1; t = ""
+    n_ok += 1
+    label_iata[cs] = primary
+    if cargo_type(al, t, reg):
+        cargo_seen[(dep, arr, al, cs)].append((day, ts)); continue
+    add_flight(dep, arr, al, cs, day, ts, t)
+# A passenger flight that now and then shows a cargo type is a passenger plane with an out-of-date type on record
+for (dep, arr, al, cs), rows in cargo_seen.items():
+    passenger = cs in seen.get((dep, arr, al), {})
+    cargo_log["type unknown: cargo type on a passenger flight" if passenger else "cargo plane"] += len(rows)
+    n_ok -= 0 if passenger else len(rows)
+    for day, ts in rows if passenger else ():
+        add_flight(dep, arr, al, cs, day, ts, "")
+print("cargo and wrong types:", dict(cargo_log))
+print("regional flights:", dict(brand_log))
 print(f"observed: {n_legs} flights, {n_ok} matched to a known route and airline")
 
 def typical_minute(ms):
@@ -193,9 +268,10 @@ def flight_label(cs):
 
 def good_types(e, k):
     """Aircraft types for one flight on a k-km route, dropping one-off mis-tags and aircraft that can't fly that far."""
-    top = e["types"].most_common(1)[0][1] if e["types"] else 0
+    top = max((c for t, c in e["types"].items() if t), default=0)
     out_ = []
     for t, c in e["types"].most_common():
+        if not t: continue
         name = pretty_type(type_desc.get(t), t)
         if not airline_type(name): stats_t["light/private aircraft"] += c; continue
         if k > max_range(name) * 1.1: stats_t["beyond range"] += c; continue
@@ -203,6 +279,15 @@ def good_types(e, k):
         out_.append((t, name))
     return out_
 stats_t = Counter()
+
+# Airlines that fly (almost) only airliners. If the register says one of their flights was a light aircraft, the
+# register is out of date: keep the flight, without a type. For other airlines it may be a private or training flight.
+plane_kinds = defaultdict(Counter)
+for (_, _, al), flights in seen.items():
+    for e in flights.values():
+        for t, c in e["types"].items():
+            if t: plane_kinds[al][airline_type(pretty_type(type_desc.get(t), t))] += c
+AIRLINERS_ONLY = {al for al, n in plane_kinds.items() if n[True] >= 0.9 * sum(n.values())}
 
 # ---------- aircraft families for the filter (airliners only) ----------
 FAMILY_CODES = [
@@ -271,7 +356,7 @@ for (s, d), ce in sorted(CR.items()):
                     if num and int(num.group(1)) >= 5000 and len(e["days"]) == 1:
                         stats_t["one-off charter/positioning flight"] += 1; continue  # not a bookable timetable flight
                     gt = good_types(e, k_route)
-                    if not gt: continue  # only light/mis-tagged aircraft: not a real airline flight
+                    if not gt and not e["types"][""] and a not in AIRLINERS_ONLY: continue  # only light aircraft: not a real airline flight
                     rows.append([flight_label(cs), typical_minute(e["times"]), len(e["days"]), [tix(n) for _, n in gt[:3]]])
                     for t, _ in gt:
                         if t in FAMILY_OF: fam_pairs[FAMILY_OF[t]].add((idx[s], idx[d], al_idx[a]))

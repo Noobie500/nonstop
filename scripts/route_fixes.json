@@ -1,0 +1,20 @@
+{
+  "_about": "Hand-checked corrections for routes the weekly route source has wrong. Applied in both directions on every build until valid_until (the end of the winter timetable), then ignored so that old corrections cannot linger. [airline IATA code, airport, airport].",
+  "checked": "2026-12-22",
+  "valid_until": "2027-03-27",
+
+  "_missing": "Flown now but not in the source. All but the two Baghdad routes were tracked on several days in December 2026; every one is also in a published timetable.",
+  "missing": [
+    ["A3", "ATH", "DAM"], ["EW", "BER", "BGW"], ["EW", "DUS", "BGW"], ["EW", "EDI", "HAM"], ["F9", "DTW", "LGA"],
+    ["FW", "ITM", "OIT"], ["KE", "ICN", "KMI"], ["KE", "ICN", "SDJ"], ["PR", "MNL", "BOM"], ["PR", "MNL", "DEL"],
+    ["QS", "KSC", "PRG"], ["QS", "LGW", "PRG"], ["RB", "DAM", "VIE"], ["VU", "HAN", "SZX"], ["W4", "CAG", "MXP"],
+    ["W4", "CAG", "VCE"], ["W4", "LTN", "MAD"], ["W4", "MAD", "PSA"], ["W6", "BIO", "WRO"], ["W6", "BUD", "OSL"],
+    ["XP", "ATL", "DTX"], ["YP", "CTS", "ICN"]
+  ],
+
+  "_ended": "Still in the source, but reported ended (September to November 2026) and not tracked since.",
+  "ended": [
+    ["AS", "OAK", "LIH"], ["DL", "LGA", "TUL"], ["G4", "MDW", "TYS"],
+    ["MX", "BDL", "SDF"], ["MX", "IAD", "OGS"], ["MX", "IAD", "TRI"]
+  ]
+}

@@ -40,7 +40,7 @@ Site code: © 2026 Noobie500, all rights reserved (`LICENSE`). Built data in `pu
 
 How flights are derived from tracking (`scripts/observed.py`):
 - Each aircraft's daily track is split into legs; a leg's ends are matched to airports (within 10 km if seen low, 60 km if first/last seen mid-climb because of patchy receiver coverage).
-- The callsign (e.g. `THA661`) gives the airline, using the airline database; `scripts/airline_icao_extra.json` maps regional operators to the brands they fly for (e.g. Envoy → American).
+- The callsign (e.g. `THA661`) gives the airline, using the airline database; `scripts/airline_icao_extra.json` maps regional operators to the brands they fly for (e.g. Envoy → American). SkyWest and Republic fly for several big airlines and number their flights in blocks, one airline per block; the blocks are learned from routes only one of those airlines serves. Flights that stay unclear are left out.
 - A flight only counts if it matches a known route for that airline, which weeds out positioning and training flights.
 - Flights airborne at midnight UTC are stitched across consecutive days.
 - Takeoff times are local to the departure airport. Gate departure is usually 10–25 minutes earlier.
@@ -50,6 +50,9 @@ Data checks done on every build (`scripts/build_data.py` prints a report):
 - **Countries:** one everyday name per country (the source mixes "USA" and "United States", which broke the "international only" filter).
 - **Airline names:** codes are reused when an airline closes, and the route source often still shows the previous owner. If an active airline has the code and at least half of the code's routes touch its home country, its name is shown instead; unclear cases were checked by hand (`scripts/airlines.py`, `scripts/airline_fixes.json`). The build prints every corrected name.
 - **Airline countries:** shown only when the airline is identified as above and flies to that country; otherwise left blank.
+- **Route corrections:** `scripts/route_fixes.json` holds hand-checked routes the source is missing or still lists after they ended. It is ignored after its `valid_until` date; the build then says it needs a new check.
+- **Cargo flights:** left out, using each airline's cargo flight numbers and the aircraft types only used for cargo (`scripts/aircraft_fixes.json`).
+- **Aircraft no longer in the fleet:** the tracking source sometimes has the previous plane on record for a reused registration. Known cases are in `scripts/aircraft_fixes.json`; the flight is kept without an aircraft type.
 - **Aircraft:** light aircraft, helicopters and business jets are ignored; an aircraft type is dropped if the route is beyond its range or it was a one-off mis-tag (e.g. a single Dash 8 sighting on a 787 route); one-day flights numbered 5000+ (charters, positioning) are skipped.
 - Flights whose radio call sign isn't a flight number (e.g. `RYR8HG`) are shown as call signs.
 - Takeoff times were spot-checked against published timetables (SQ 308, TG 916, TG 102): they match actual takeoff, 20–40 min after the timetable departure.

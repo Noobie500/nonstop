@@ -99,7 +99,10 @@ def callsign_codes(db):
     """Call-sign prefix (ICAO code) -> IATA codes its flights may be listed under.
     Also returns the prefixes that unrelated airlines share, where the first code is not the operator."""
     out = defaultdict(list)
+    passenger = {r["icao"] for r in db if "cargo" not in r["name"].lower()}
     for r in db:
+        if "cargo" in r["name"].lower() and r["icao"] not in passenger:
+            continue  # e.g. Lufthansa Cargo flies as GEC but shares Lufthansa's LH code
         if len(r["icao"]) == 3 and r["iata"] and r["iata"] not in out[r["icao"]]:
             out[r["icao"]].append(r["iata"])
     extra = {k: v for k, v in json.load(open(CALLSIGNS, encoding="utf-8")).items() if not k.startswith("_")}
